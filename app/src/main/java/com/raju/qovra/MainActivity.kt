@@ -7,7 +7,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -106,7 +105,7 @@ class MainActivity : Activity() {
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(17), 0, dp(17), 0)
             background = rounded(card, 15)
         }
@@ -122,7 +121,10 @@ class MainActivity : Activity() {
 
         val nearby = makeCard()
 
-        nearby.addView(text("⌁  Connect Without Internet", 19f, cyan, true))
+        nearby.addView(
+            text("⌁  Connect Without Internet", 19f, cyan, true)
+        )
+
         nearby.addView(text(
             "Find and connect with people around you using direct wireless connections.",
             13f, muted
@@ -142,7 +144,7 @@ class MainActivity : Activity() {
         nearby.addView(nearbyStatus)
         content.addView(nearby)
 
-        // CHATS
+        // MESSAGES
         content.addView(section("MESSAGES"))
 
         val empty = makeCard().apply {
@@ -151,6 +153,7 @@ class MainActivity : Activity() {
         }
 
         empty.addView(text("✉", 36f, purple, true))
+
         empty.addView(text(
             "Your conversations will appear here",
             15f, white, true
@@ -158,6 +161,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(12), 0, dp(7))
         })
+
         empty.addView(text(
             "Connect with someone nearby or start an online chat.",
             12f, muted
@@ -171,7 +175,11 @@ class MainActivity : Activity() {
         content.addView(section("STAY CONNECTED"))
 
         val online = makeCard()
-        online.addView(text("Global Messaging", 18f, purple, true))
+
+        online.addView(
+            text("Global Messaging", 18f, purple, true)
+        )
+
         online.addView(text(
             "Connect with friends and family in other cities through the internet.",
             13f, muted
@@ -192,11 +200,12 @@ class MainActivity : Activity() {
         })
 
         scroll.addView(content)
+
         main.addView(scroll, LinearLayout.LayoutParams(
             -1, 0, 1f
         ))
 
-        // BOTTOM NAVIGATION DESIGN
+        // BOTTOM NAVIGATION
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -220,8 +229,10 @@ class MainActivity : Activity() {
             ).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(3), 0, dp(3))
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                layoutParams =
+                    LinearLayout.LayoutParams(0, -2, 1f)
             }
+
             nav.addView(navItem)
         }
 
