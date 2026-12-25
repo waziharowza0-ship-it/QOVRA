@@ -1,18 +1,35 @@
 
 package com.raju.qovra
 
+import android.Manifest
 import android.app.Activity
-import android.os.Bundle
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.BluetoothLeAdvertiser
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.os.ParcelUuid
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.EditText
 import android.widget.Toast
+import java.util.UUID
 
 class MainActivity : Activity() {
 
@@ -23,9 +40,31 @@ class MainActivity : Activity() {
     private val white = Color.WHITE
     private val muted = Color.rgb(150, 165, 190)
 
+    private val serviceUuid: UUID =
+        UUID.fromString("0000a6f0-0000-1000-8000-00805f9b34fb")
+
+    private val serviceParcelUuid = ParcelUuid(serviceUuid)
+
     private lateinit var main: LinearLayout
     private lateinit var content: LinearLayout
+
     private var selectedTab = 0
+
+    private var bluetoothAdapter: BluetoothAdapter? = null
+    private var bluetoothScanner: BluetoothLeScanner? = null
+    private var bluetoothAdvertiser: BluetoothLeAdvertiser? = null
+
+    private var nearbyRunning = false
+
+    private var nearbyStatus: TextView? = null
+    private var nearbyDeviceList: LinearLayout? = null
+    private var nearbyButton: TextView? = null
+
+    private val discoveredDevices =
+        LinkedHashMap<String, String>()
+
+    private val permissionRequestCode = 501
+    private val bluetoothEnableRequestCode = 502
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -66,15 +105,19 @@ class MainActivity : Activity() {
         description: String
     ) {
         val item = makeCard()
+
         item.addView(text(title, 16f, white, true))
+
         item.addView(text(description, 13f, muted).apply {
             setPadding(0, dp(8), 0, 0)
         })
-        parent.addView(item, LinearLayout.LayoutParams(
-            -1, -2
-        ).apply {
-            bottomMargin = dp(12)
-        })
+
+        parent.addView(
+            item,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(12)
+            }
+        )
     }
 
     private fun actionButton(
@@ -98,6 +141,11 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
 
+        val manager =
+            getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+
+        bluetoothAdapter = manager.adapter
+
         main = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
@@ -111,9 +159,10 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(content)
 
-        main.addView(scroll, LinearLayout.LayoutParams(
-            -1, 0, 1f
-        ))
+        main.addView(
+            scroll,
+            LinearLayout.LayoutParams(-1, 0, 1f)
+        )
 
         setContentView(main)
         showPage(0)
@@ -150,20 +199,26 @@ class MainActivity : Activity() {
         content.addView(section("WELCOME"))
 
         val welcome = makeCard()
-        welcome.addView(text(
-            "Stay connected with QOVRA",
-            20f, white, true
-        ))
-        welcome.addView(text(
-            "Message people nearby without internet or connect with friends around the world.",
-            13f, muted
-        ).apply {
-            setPadding(0, dp(10), 0, dp(16))
-        })
 
-        welcome.addView(actionButton("EXPLORE NEARBY", Color.rgb(20, 85, 110)) {
-            showPage(2)
-        })
+        welcome.addView(
+            text("Stay connected with QOVRA", 20f, white, true)
+        )
+
+        welcome.addView(
+            text(
+                "Message people nearby without internet or connect with friends around the world.",
+                13f,
+                muted
+            ).apply {
+                setPadding(0, dp(10), 0, dp(16))
+            }
+        )
+
+        welcome.addView(
+            actionButton("EXPLORE NEARBY", Color.rgb(20, 85, 110)) {
+                showPage(2)
+            }
+        )
 
         content.addView(welcome)
 
@@ -187,14 +242,12 @@ class MainActivity : Activity() {
             "Stay connected with friends in other cities."
         )
 
-        content.addView(text(
-            "Created by RAJU",
-            12f,
-            Color.rgb(255, 195, 75)
-        ).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(25), 0, dp(10))
-        })
+        content.addView(
+            text("Created by RAJU", 12f, Color.rgb(255, 195, 75)).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(25), 0, dp(10))
+            }
+        )
     }
 
     private fun showChats() {
@@ -208,34 +261,37 @@ class MainActivity : Activity() {
         }
 
         empty.addView(text("✉", 42f, purple, true))
-        empty.addView(text(
-            "No conversations yet",
-            17f, white, true
-        ).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(8))
-        })
 
-        empty.addView(text(
-            "Connect with someone nearby to start chatting.",
-            13f, muted
-        ).apply {
-            gravity = Gravity.CENTER
-        })
+        empty.addView(
+            text("No conversations yet", 17f, white, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(12), 0, dp(8))
+            }
+        )
 
-        empty.addView(actionButton(
+        empty.addView(
+            text(
+                "Connect with someone nearby to start chatting.",
+                13f,
+                muted
+            ).apply {
+                gravity = Gravity.CENTER
+            }
+        )
+
+        val findButton = actionButton(
             "FIND PEOPLE NEARBY",
             Color.rgb(20, 85, 110)
         ) {
             showPage(2)
-        }.apply {
-            setPadding(dp(20), dp(14), dp(20), dp(14))
-            val params = LinearLayout.LayoutParams(
-                -1, -2
-            )
-            params.topMargin = dp(22)
-            empty.addView(this, params)
-        })
+        }
+
+        empty.addView(
+            findButton,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(22)
+            }
+        )
 
         content.addView(empty)
     }
@@ -247,39 +303,69 @@ class MainActivity : Activity() {
 
         val nearby = makeCard()
 
-        nearby.addView(text(
-            "⌁  Discover Nearby Devices",
-            20f, cyan, true
-        ))
+        nearby.addView(
+            text("⌁  Discover Nearby Devices", 20f, cyan, true)
+        )
 
-        nearby.addView(text(
-            "Find people close to you and connect directly without using mobile internet.",
-            13f, muted
-        ).apply {
-            setPadding(0, dp(12), 0, dp(20))
-        })
+        nearby.addView(
+            text(
+                "Find other QOVRA devices nearby using Bluetooth. Both devices must have QOVRA installed and nearby discovery active.",
+                13f,
+                muted
+            ).apply {
+                setPadding(0, dp(12), 0, dp(20))
+            }
+        )
 
-        nearby.addView(actionButton(
-            "START NEARBY SETUP",
+        nearbyStatus = text(
+            "Not scanning",
+            15f,
+            muted,
+            true
+        )
+
+        nearby.addView(nearbyStatus)
+
+        nearbyButton = actionButton(
+            "START NEARBY DISCOVERY",
             Color.rgb(15, 85, 110)
         ) {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Nearby connection")
-                .setMessage(
-                    "The nearby wireless connection system is the next development step. Device discovery and connection are not active yet."
-                )
-                .setPositiveButton("OK", null)
-                .show()
-        })
+            if (nearbyRunning) {
+                stopNearby()
+            } else {
+                startNearby()
+            }
+        }
+
+        nearby.addView(
+            nearbyButton,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(18)
+            }
+        )
 
         content.addView(nearby)
+
+        content.addView(section("DISCOVERED DEVICES"))
+
+        val deviceCard = makeCard()
+
+        nearbyDeviceList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        deviceCard.addView(nearbyDeviceList)
+
+        renderDevices()
+
+        content.addView(deviceCard)
 
         content.addView(section("HOW IT WORKS"))
 
         addMessage(
             content,
             "01  Discover",
-            "Find other QOVRA users nearby."
+            "Find other QOVRA devices nearby."
         )
 
         addMessage(
@@ -291,23 +377,326 @@ class MainActivity : Activity() {
         addMessage(
             content,
             "03  Communicate",
-            "Send messages and make calls."
+            "Messaging and calling will be added in the connection stage."
+        )
+    }
+
+    private fun renderDevices() {
+        val list = nearbyDeviceList ?: return
+
+        list.removeAllViews()
+
+        if (discoveredDevices.isEmpty()) {
+            list.addView(
+                text(
+                    "No QOVRA devices found yet.",
+                    13f,
+                    muted
+                )
+            )
+            return
+        }
+
+        discoveredDevices.forEach { (address, name) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, dp(12))
+            }
+
+            item.addView(text(name, 15f, cyan, true))
+
+            item.addView(
+                text(address, 11f, muted).apply {
+                    setPadding(0, dp(5), 0, 0)
+                }
+            )
+
+            list.addView(item)
+        }
+    }
+
+    private fun updateNearbyStatus(value: String) {
+        runOnUiThread {
+            nearbyStatus?.text = value
+        }
+    }
+
+    private fun updateNearbyButton() {
+        nearbyButton?.text =
+            if (nearbyRunning) "STOP NEARBY DISCOVERY"
+            else "START NEARBY DISCOVERY"
+    }
+
+    private fun hasBluetoothPermissions(): Boolean {
+        val required = if (Build.VERSION.SDK_INT >= 31) {
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
+        } else {
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION
+            )
+        }
+
+        return required.all {
+            checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+        }
+    }
+
+    private fun requestBluetoothPermissions() {
+        val required = if (Build.VERSION.SDK_INT >= 31) {
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_ADVERTISE,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
+        } else {
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION
+            )
+        }
+
+        requestPermissions(required, permissionRequestCode)
+    }
+
+    private fun startNearby() {
+        if (!hasBluetoothPermissions()) {
+            requestBluetoothPermissions()
+            return
+        }
+
+        val adapter = bluetoothAdapter
+
+        if (adapter == null) {
+            updateNearbyStatus("Bluetooth is not supported on this device.")
+            return
+        }
+
+        try {
+            if (!adapter.isEnabled) {
+                val intent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+                startActivityForResult(intent, bluetoothEnableRequestCode)
+                return
+            }
+
+            bluetoothScanner = adapter.bluetoothLeScanner
+            bluetoothAdvertiser = adapter.bluetoothLeAdvertiser
+
+            if (bluetoothScanner == null) {
+                updateNearbyStatus("Bluetooth scanning is unavailable.")
+                return
+            }
+
+            discoveredDevices.clear()
+            renderDevices()
+
+            nearbyRunning = true
+            updateNearbyButton()
+            updateNearbyStatus("Searching for nearby QOVRA devices...")
+
+            startAdvertising()
+            startScanning()
+
+        } catch (e: SecurityException) {
+            nearbyRunning = false
+            updateNearbyButton()
+            updateNearbyStatus("Bluetooth permission is required.")
+        } catch (e: Exception) {
+            nearbyRunning = false
+            updateNearbyButton()
+            updateNearbyStatus("Could not start nearby discovery.")
+        }
+    }
+
+    private fun startScanning() {
+        val scanner = bluetoothScanner ?: return
+
+        try {
+            val filter = ScanFilter.Builder()
+                .setServiceUuid(serviceParcelUuid)
+                .build()
+
+            val settings = ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+
+            scanner.startScan(
+                listOf(filter),
+                settings,
+                scanCallback
+            )
+
+        } catch (e: SecurityException) {
+            updateNearbyStatus("Scanning permission is missing.")
+        } catch (e: Exception) {
+            updateNearbyStatus("Unable to scan for devices.")
+        }
+    }
+
+    private fun startAdvertising() {
+        val advertiser = bluetoothAdvertiser
+
+        if (advertiser == null) {
+            updateNearbyStatus(
+                "Scanning is active. Advertising is unavailable on this device."
+            )
+            return
+        }
+
+        try {
+            val settings = AdvertiseSettings.Builder()
+                .setAdvertiseMode(
+                    AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY
+                )
+                .setConnectable(true)
+                .setTxPowerLevel(
+                    AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM
+                )
+                .build()
+
+            val data = AdvertiseData.Builder()
+                .addServiceUuid(serviceParcelUuid)
+                .setIncludeDeviceName(false)
+                .build()
+
+            advertiser.startAdvertising(
+                settings,
+                data,
+                advertiseCallback
+            )
+
+        } catch (e: SecurityException) {
+            updateNearbyStatus("Advertising permission is missing.")
+        } catch (e: Exception) {
+            updateNearbyStatus("Could not start Bluetooth advertising.")
+        }
+    }
+
+    private val scanCallback = object : ScanCallback() {
+
+        override fun onScanResult(
+            callbackType: Int,
+            result: ScanResult
+        ) {
+            super.onScanResult(callbackType, result)
+
+            try {
+                val device = result.device
+                val address = device.address ?: return
+
+                val name = try {
+                    device.name ?: "QOVRA device"
+                } catch (e: SecurityException) {
+                    "QOVRA device"
+                }
+
+                runOnUiThread {
+                    discoveredDevices[address] = name
+                    renderDevices()
+
+                    nearbyStatus?.text =
+                        "Searching... ${discoveredDevices.size} device(s) found."
+                }
+
+            } catch (_: SecurityException) {
+                updateNearbyStatus("Bluetooth permission was denied.")
+            }
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            super.onScanFailed(errorCode)
+
+            updateNearbyStatus(
+                "Bluetooth scan failed. Error: $errorCode"
+            )
+        }
+    }
+
+    private val advertiseCallback = object : AdvertiseCallback() {
+
+        override fun onStartSuccess(
+            settingsInEffect: AdvertiseSettings?
+        ) {
+            super.onStartSuccess(settingsInEffect)
+
+            updateNearbyStatus(
+                "Nearby discovery active. Searching for QOVRA devices..."
+            )
+        }
+
+        override fun onStartFailure(errorCode: Int) {
+            super.onStartFailure(errorCode)
+
+            updateNearbyStatus(
+                "Advertising failed. Error: $errorCode"
+            )
+        }
+    }
+
+    private fun stopNearby() {
+        try {
+            bluetoothScanner?.stopScan(scanCallback)
+        } catch (_: Exception) {
+        }
+
+        try {
+            bluetoothAdvertiser?.stopAdvertising(advertiseCallback)
+        } catch (_: Exception) {
+        }
+
+        nearbyRunning = false
+        updateNearbyButton()
+        updateNearbyStatus("Nearby discovery stopped.")
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
         )
 
-        content.addView(section("CONNECTION STATUS"))
+        if (requestCode == permissionRequestCode) {
+            if (grantResults.isNotEmpty() &&
+                grantResults.all {
+                    it == PackageManager.PERMISSION_GRANTED
+                }
+            ) {
+                startNearby()
+            } else {
+                updateNearbyStatus(
+                    "Bluetooth permissions are needed for nearby discovery."
+                )
+                Toast.makeText(
+                    this,
+                    "Bluetooth permission denied",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
 
-        val status = makeCard()
-        status.addView(text(
-            "Not connected",
-            17f, muted, true
-        ))
-        status.addView(text(
-            "No nearby device has been connected.",
-            13f, muted
-        ).apply {
-            setPadding(0, dp(8), 0, 0)
-        })
-        content.addView(status)
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == bluetoothEnableRequestCode) {
+            if (resultCode == RESULT_OK) {
+                startNearby()
+            } else {
+                updateNearbyStatus("Bluetooth is turned off.")
+            }
+        }
     }
 
     private fun showProfile() {
@@ -320,20 +709,23 @@ class MainActivity : Activity() {
         }
 
         profile.addView(text("◉", 52f, cyan, true))
-        profile.addView(text(
-            "QOVRA USER",
-            19f, white, true
-        ).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(5))
-        })
 
-        profile.addView(text(
-            "Your profile setup will be available here.",
-            13f, muted
-        ).apply {
-            gravity = Gravity.CENTER
-        })
+        profile.addView(
+            text("QOVRA USER", 19f, white, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(12), 0, dp(5))
+            }
+        )
+
+        profile.addView(
+            text(
+                "Your profile setup will be available here.",
+                13f,
+                muted
+            ).apply {
+                gravity = Gravity.CENTER
+            }
+        )
 
         content.addView(profile)
 
@@ -354,7 +746,10 @@ class MainActivity : Activity() {
 
     private fun showNavigation() {
         val oldNav = main.findViewWithTag<View>("qovra_navigation")
-        if (oldNav != null) main.removeView(oldNav)
+
+        if (oldNav != null) {
+            main.removeView(oldNav)
+        }
 
         val nav = LinearLayout(this).apply {
             tag = "qovra_navigation"
@@ -382,8 +777,10 @@ class MainActivity : Activity() {
                 setPadding(0, dp(5), 0, dp(5))
                 layoutParams =
                     LinearLayout.LayoutParams(0, -2, 1f)
+
                 isClickable = true
                 isFocusable = true
+
                 setOnClickListener {
                     showPage(index)
                 }
@@ -392,11 +789,17 @@ class MainActivity : Activity() {
             nav.addView(navItem)
         }
 
-        main.addView(nav, LinearLayout.LayoutParams(
-            -1, -2
-        ).apply {
-            setMargins(dp(10), dp(5), dp(10), dp(8))
-        })
+        main.addView(
+            nav,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                setMargins(dp(10), dp(5), dp(10), dp(8))
+            }
+        )
+    }
+
+    override fun onDestroy() {
+        stopNearby()
+        super.onDestroy()
     }
 
     override fun onBackPressed() {
