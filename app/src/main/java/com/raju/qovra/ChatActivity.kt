@@ -21,6 +21,7 @@ import android.widget.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -127,6 +128,20 @@ class ChatActivity : Activity() {
         titleBox.addView(label(friendId, 17f, cyan, true))
         titleBox.addView(label("BLUETOOTH CHAT", 9f, muted))
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+
+        // CALL BUTTON
+        val callButton = label(
+            "CALL",
+            10f,
+            Color.rgb(80, 255, 160),
+            true
+        ).apply {
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+            setOnClickListener {
+                startCall()
+            }
+        }
+        header.addView(callButton)
 
         val searchButton = label("SEARCH", 10f, cyan, true).apply {
             setPadding(dp(7), dp(10), dp(7), dp(10))
@@ -322,6 +337,55 @@ class ChatActivity : Activity() {
         prefs.edit()
             .putString(storageKey(), array.toString())
             .apply()
+    }
+
+    // START OUTGOING CALL
+    private fun startCall() {
+        val myId = getSharedPreferences(
+            "qovra_account",
+            Context.MODE_PRIVATE
+        ).getString("qovra_id", "").orEmpty()
+
+        if (!myId.matches(Regex("^QV-[A-F0-9]{8}$"))) {
+            Toast.makeText(
+                this,
+                "Create your QOVRA account first",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val callId = UUID.randomUUID().toString()
+
+        val packet = JSONObject().apply {
+            put("type", "call")
+            put("event", "request")
+            put("from", myId)
+            put("to", friendId)
+            put("call_id", callId)
+            put("time", System.currentTimeMillis())
+        }
+
+        val sent = NearbyConnectionManager.activeInstance
+            ?.sendMessage(packet.toString().toByteArray(Charsets.UTF_8))
+            ?: false
+
+        if (!sent) {
+            Toast.makeText(
+                this,
+                "Bluetooth connection is not ready",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        startActivity(
+            Intent(this, CallActivity::class.java).apply {
+                putExtra(CallActivity.EXTRA_FRIEND_ID, friendId)
+                putExtra(CallActivity.EXTRA_CALL_ID, callId)
+                putExtra(CallActivity.EXTRA_INCOMING, false)
+            }
+        )
     }
 
     private fun sendMessage() {
