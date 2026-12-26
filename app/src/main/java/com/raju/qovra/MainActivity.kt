@@ -4,6 +4,7 @@ package com.raju.qovra
 import android.Manifest
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.le.AdvertiseCallback
 import android.bluetooth.le.AdvertiseData
@@ -59,6 +60,8 @@ class MainActivity : Activity() {
     private var bluetoothScanner: BluetoothLeScanner? = null
     private var bluetoothAdvertiser: BluetoothLeAdvertiser? = null
 
+    private var connectionManager: NearbyConnectionManager? = null
+
     private var nearbyRunning = false
 
     private var nearbyStatus: TextView? = null
@@ -66,7 +69,7 @@ class MainActivity : Activity() {
     private var nearbyButton: TextView? = null
 
     private val discoveredDevices =
-        LinkedHashMap<String, String>()
+        LinkedHashMap<String, BluetoothDevice>()
 
     private val permissionRequestCode = 501
     private val bluetoothEnableRequestCode = 502
@@ -150,6 +153,36 @@ class MainActivity : Activity() {
             getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
 
         bluetoothAdapter = manager.adapter
+
+        connectionManager = NearbyConnectionManager(
+            this,
+            object : NearbyConnectionManager.Listener {
+
+                override fun onStatusChanged(status: String) {
+                    updateNearbyStatus(status)
+                }
+
+                override fun onDeviceConnected(device: BluetoothDevice) {
+                    runOnUiThread {
+                        updateNearbyStatus("Connected: QOVRA device")
+                        renderDevices()
+                    }
+                }
+
+                override fun onDeviceDisconnected(device: BluetoothDevice) {
+                    runOnUiThread {
+                        updateNearbyStatus("Device disconnected")
+                    }
+                }
+
+                override fun onMessageReceived(
+                    device: BluetoothDevice,
+                    message: ByteArray
+                ) {
+                    // Message transfer will be added in the next stage.
+                }
+            }
+        )
 
         main = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -255,230 +288,229 @@ class MainActivity : Activity() {
         )
     }
 
-    
+    private fun showChats() {
+        showHeader("Your conversations")
 
-private fun showChats() {
-    showHeader("Your conversations")
+        content.addView(section("FRIENDS"))
 
-    content.addView(section("FRIENDS"))
+        val addFriendCard = makeCard()
 
-    val addFriendCard = makeCard()
-
-    addFriendCard.addView(
-        text("Connect with QOVRA friends", 17f, white, true)
-    )
-
-    addFriendCard.addView(
-        text(
-            "Add a friend using their unique QOVRA ID.",
-            13f,
-            muted
-        ).apply {
-            setPadding(0, dp(8), 0, dp(15))
-        }
-    )
-
-    addFriendCard.addView(
-        actionButton(
-            "ADD FRIEND BY QOVRA ID",
-            Color.rgb(20, 85, 110)
-        ) {
-            startActivity(
-                Intent(this, FriendsActivity::class.java)
-            )
-        }
-    )
-
-    content.addView(addFriendCard)
-
-    val friends = getSharedPreferences(
-        "qovra_friends",
-        Context.MODE_PRIVATE
-    ).getStringSet(
-        "friend_ids",
-        emptySet()
-    )?.toList()?.sorted() ?: emptyList()
-
-    content.addView(section("MY FRIENDS"))
-
-    val friendsCard = makeCard()
-
-    if (friends.isEmpty()) {
-        friendsCard.addView(
-            text("No friends added yet.", 14f, muted)
+        addFriendCard.addView(
+            text("Connect with QOVRA friends", 17f, white, true)
         )
-    } else {
-        friends.forEach { friendId ->
 
-            val friendRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
+        addFriendCard.addView(
+            text(
+                "Add a friend using their unique QOVRA ID.",
+                13f,
+                muted
+            ).apply {
+                setPadding(0, dp(8), 0, dp(15))
+            }
+        )
+
+        addFriendCard.addView(
+            actionButton(
+                "ADD FRIEND BY QOVRA ID",
+                Color.rgb(20, 85, 110)
+            ) {
+                startActivity(
+                    Intent(this, FriendsActivity::class.java)
+                )
+            }
+        )
+
+        content.addView(addFriendCard)
+
+        val friends = getSharedPreferences(
+            "qovra_friends",
+            Context.MODE_PRIVATE
+        ).getStringSet(
+            "friend_ids",
+            emptySet()
+        )?.toList()?.sorted() ?: emptyList()
+
+        content.addView(section("MY FRIENDS"))
+
+        val friendsCard = makeCard()
+
+        if (friends.isEmpty()) {
+            friendsCard.addView(
+                text("No friends added yet.", 14f, muted)
+            )
+        } else {
+            friends.forEach { friendId ->
+
+                val friendRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+
+                friendRow.addView(
+                    text(friendId, 14f, cyan, true),
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+
+                friendRow.addView(
+                    actionButton(
+                        "CHAT",
+                        Color.rgb(20, 85, 110)
+                    ) {
+                        startActivity(
+                            Intent(this, ChatActivity::class.java).apply {
+                                putExtra("friend_id", friendId)
+                            }
+                        )
+                    }
+                )
+
+                friendsCard.addView(friendRow)
+            }
+        }
+
+        content.addView(friendsCard)
+
+        content.addView(section("MESSAGES"))
+
+        val messagesCard = makeCard()
+
+        val messagePrefs = getSharedPreferences(
+            "qovra_local_messages",
+            Context.MODE_PRIVATE
+        )
+
+        val conversations = friends.map { friendId ->
+            var preview = "No messages yet"
+            var lastTime = 0L
+
+            try {
+                val raw = messagePrefs.getString(
+                    "chat_$friendId",
+                    "[]"
+                ) ?: "[]"
+
+                val array = org.json.JSONArray(raw)
+
+                if (array.length() > 0) {
+                    val last = array.optJSONObject(array.length() - 1)
+
+                    if (last != null) {
+                        val message = last.optString("text", "")
+                        val mine = last.optBoolean("mine", false)
+
+                        preview = if (mine) {
+                            "You: $message"
+                        } else {
+                            message
+                        }
+
+                        lastTime = last.optLong("time", 0L)
+                    }
+                }
+            } catch (_: Exception) {
             }
 
-            friendRow.addView(
-                text(friendId, 14f, cyan, true),
-                LinearLayout.LayoutParams(0, -2, 1f)
-            )
+            Triple(friendId, preview, lastTime)
+        }.sortedByDescending { it.third }
 
-            friendRow.addView(
-                actionButton(
-                    "CHAT",
-                    Color.rgb(20, 85, 110)
-                ) {
+        if (conversations.isEmpty()) {
+            messagesCard.addView(
+                text("Your conversations will appear here.", 14f, muted)
+            )
+        } else {
+            conversations.forEach { conversation ->
+
+                val friendId = conversation.first
+                val preview = conversation.second
+                val timestamp = conversation.third
+
+                val messageRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(12), 0, dp(12))
+                }
+
+                val topRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+
+                topRow.addView(
+                    text(friendId, 14f, cyan, true),
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+
+                val timeText = if (timestamp <= 0L) {
+                    ""
+                } else {
+                    val dateFormat = SimpleDateFormat(
+                        "yyyyMMdd",
+                        Locale.getDefault()
+                    )
+
+                    val today = dateFormat.format(Date())
+                    val messageDay = dateFormat.format(Date(timestamp))
+
+                    if (today == messageDay) {
+                        SimpleDateFormat(
+                            "hh:mm a",
+                            Locale.getDefault()
+                        ).format(Date(timestamp))
+                    } else {
+                        SimpleDateFormat(
+                            "dd MMM",
+                            Locale.getDefault()
+                        ).format(Date(timestamp))
+                    }
+                }
+
+                topRow.addView(
+                    text(timeText, 11f, muted)
+                )
+
+                messageRow.addView(topRow)
+
+                messageRow.addView(
+                    text(
+                        preview,
+                        13f,
+                        muted
+                    ).apply {
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setPadding(0, dp(6), 0, 0)
+                    }
+                )
+
+                messageRow.setOnClickListener {
                     startActivity(
                         Intent(this, ChatActivity::class.java).apply {
                             putExtra("friend_id", friendId)
                         }
                     )
                 }
-            )
 
-            friendsCard.addView(friendRow)
-        }
-    }
+                messagesCard.addView(messageRow)
 
-    content.addView(friendsCard)
-
-    content.addView(section("MESSAGES"))
-
-    val messagesCard = makeCard()
-
-    val messagePrefs = getSharedPreferences(
-        "qovra_local_messages",
-        Context.MODE_PRIVATE
-    )
-
-    val conversations = friends.map { friendId ->
-        var preview = "No messages yet"
-        var lastTime = 0L
-
-        try {
-            val raw = messagePrefs.getString(
-                "chat_$friendId",
-                "[]"
-            ) ?: "[]"
-
-            val array = org.json.JSONArray(raw)
-
-            if (array.length() > 0) {
-                val last = array.optJSONObject(array.length() - 1)
-
-                if (last != null) {
-                    val message = last.optString("text", "")
-                    val mine = last.optBoolean("mine", false)
-
-                    preview = if (mine) {
-                        "You: $message"
-                    } else {
-                        message
+                if (conversation != conversations.last()) {
+                    val divider = View(this).apply {
+                        setBackgroundColor(Color.rgb(38, 48, 75))
                     }
 
-                    lastTime = last.optLong("time", 0L)
-                }
-            }
-        } catch (_: Exception) {
-        }
-
-        Triple(friendId, preview, lastTime)
-    }.sortedByDescending { it.third }
-
-    if (conversations.isEmpty()) {
-        messagesCard.addView(
-            text("Your conversations will appear here.", 14f, muted)
-        )
-    } else {
-        conversations.forEach { conversation ->
-
-            val friendId = conversation.first
-            val preview = conversation.second
-            val timestamp = conversation.third
-
-            val messageRow = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(12), 0, dp(12))
-            }
-
-            val topRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-
-            topRow.addView(
-                text(friendId, 14f, cyan, true),
-                LinearLayout.LayoutParams(0, -2, 1f)
-            )
-
-            val timeText = if (timestamp <= 0L) {
-                ""
-            } else {
-                val dateFormat = SimpleDateFormat(
-                    "yyyyMMdd",
-                    Locale.getDefault()
-                )
-
-                val today = dateFormat.format(Date())
-                val messageDay = dateFormat.format(Date(timestamp))
-
-                if (today == messageDay) {
-                    SimpleDateFormat(
-                        "hh:mm a",
-                        Locale.getDefault()
-                    ).format(Date(timestamp))
-                } else {
-                    SimpleDateFormat(
-                        "dd MMM",
-                        Locale.getDefault()
-                    ).format(Date(timestamp))
-                }
-            }
-
-            topRow.addView(
-                text(timeText, 11f, muted)
-            )
-
-            messageRow.addView(topRow)
-
-            messageRow.addView(
-                text(
-                    preview,
-                    13f,
-                    muted
-                ).apply {
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, dp(6), 0, 0)
-                }
-            )
-
-            messageRow.setOnClickListener {
-                startActivity(
-                    Intent(this, ChatActivity::class.java).apply {
-                        putExtra("friend_id", friendId)
-                    }
-                )
-            }
-
-            messagesCard.addView(messageRow)
-
-            if (conversation != conversations.last()) {
-                val divider = View(this).apply {
-                    setBackgroundColor(Color.rgb(38, 48, 75))
-                }
-
-                messagesCard.addView(
-                    divider,
-                    LinearLayout.LayoutParams(
-                        -1,
-                        dp(1)
+                    messagesCard.addView(
+                        divider,
+                        LinearLayout.LayoutParams(
+                            -1,
+                            dp(1)
+                        )
                     )
-                )
+                }
             }
         }
+
+        content.addView(messagesCard)
     }
 
-    content.addView(messagesCard)
-}
     private fun showNearby() {
         showHeader("Connect without boundaries")
 
@@ -580,17 +612,37 @@ private fun showChats() {
             return
         }
 
-        discoveredDevices.forEach { (address, name) ->
+        discoveredDevices.forEach { (address, device) ->
+
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(8), 0, dp(12))
+                setPadding(0, dp(10), 0, dp(14))
             }
 
-            item.addView(text(name, 15f, cyan, true))
+            val deviceName = try {
+                device.name ?: "QOVRA device"
+            } catch (_: SecurityException) {
+                "QOVRA device"
+            }
+
+            item.addView(text(deviceName, 15f, cyan, true))
 
             item.addView(
                 text(address, 11f, muted).apply {
-                    setPadding(0, dp(5), 0, 0)
+                    setPadding(0, dp(5), 0, dp(8))
+                }
+            )
+
+            item.addView(
+                actionButton(
+                    "CONNECT",
+                    Color.rgb(75, 45, 125)
+                ) {
+                    if (!hasBluetoothPermissions()) {
+                        requestBluetoothPermissions()
+                    } else {
+                        connectionManager?.connect(device)
+                    }
                 }
             )
 
@@ -674,6 +726,10 @@ private fun showChats() {
 
             discoveredDevices.clear()
             renderDevices()
+
+            if (connectionManager?.startServer() == true) {
+                updateNearbyStatus("QOVRA connection service is ready.")
+            }
 
             nearbyRunning = true
             updateNearbyButton()
@@ -769,14 +825,8 @@ private fun showChats() {
                 val device = result.device
                 val address = device.address ?: return
 
-                val name = try {
-                    device.name ?: "QOVRA device"
-                } catch (e: SecurityException) {
-                    "QOVRA device"
-                }
-
                 runOnUiThread {
-                    discoveredDevices[address] = name
+                    discoveredDevices[address] = device
                     renderDevices()
 
                     nearbyStatus?.text =
@@ -1083,6 +1133,8 @@ private fun showChats() {
 
     override fun onDestroy() {
         stopNearby()
+        connectionManager?.close()
+        connectionManager = null
         super.onDestroy()
     }
 
