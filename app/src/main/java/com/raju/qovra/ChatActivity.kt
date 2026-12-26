@@ -292,8 +292,9 @@ class ChatActivity : Activity() {
                 bubbleContent.addView(timeText)
             }
 
-            bubbleContent.maxWidth =
-                (resources.displayMetrics.widthPixels * 0.76f).toInt()
+            val maxBubbleWidth =
+    (resources.displayMetrics.widthPixels * 0.76f).toInt()
+bubbleContent.layoutParams = LinearLayout.LayoutParams(-2, -2)
 
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
