@@ -32,6 +32,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.UUID
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -252,118 +255,230 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun showChats() {
-        showHeader("Your conversations")
+    
 
-        content.addView(section("FRIENDS"))
+private fun showChats() {
+    showHeader("Your conversations")
 
-        val addFriendCard = makeCard()
+    content.addView(section("FRIENDS"))
 
-        addFriendCard.addView(
-            text("Connect with QOVRA friends", 17f, white, true)
-        )
+    val addFriendCard = makeCard()
 
-        addFriendCard.addView(
-            text(
-                "Add a friend using their unique QOVRA ID.",
-                13f,
-                muted
-            ).apply {
-                setPadding(0, dp(8), 0, dp(15))
-            }
-        )
+    addFriendCard.addView(
+        text("Connect with QOVRA friends", 17f, white, true)
+    )
 
-        addFriendCard.addView(
-            actionButton(
-                "ADD FRIEND BY QOVRA ID",
-                Color.rgb(20, 85, 110)
-            ) {
-                startActivity(
-                    Intent(this, FriendsActivity::class.java)
-                )
-            }
-        )
+    addFriendCard.addView(
+        text(
+            "Add a friend using their unique QOVRA ID.",
+            13f,
+            muted
+        ).apply {
+            setPadding(0, dp(8), 0, dp(15))
+        }
+    )
 
-        content.addView(addFriendCard)
-
-        content.addView(section("MY FRIENDS"))
-
-        val friendsCard = makeCard()
-
-        val friends = getSharedPreferences(
-            "qovra_friends",
-            Context.MODE_PRIVATE
-        ).getStringSet(
-            "friend_ids",
-            emptySet()
-        )?.toList()?.sorted() ?: emptyList()
-
-        if (friends.isEmpty()) {
-            friendsCard.addView(
-                text("No friends added yet.", 14f, muted)
+    addFriendCard.addView(
+        actionButton(
+            "ADD FRIEND BY QOVRA ID",
+            Color.rgb(20, 85, 110)
+        ) {
+            startActivity(
+                Intent(this, FriendsActivity::class.java)
             )
-        } else {
-            friends.forEach { friendId ->
+        }
+    )
 
-                val friendRow = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(8), 0, dp(8))
+    content.addView(addFriendCard)
+
+    val friends = getSharedPreferences(
+        "qovra_friends",
+        Context.MODE_PRIVATE
+    ).getStringSet(
+        "friend_ids",
+        emptySet()
+    )?.toList()?.sorted() ?: emptyList()
+
+    content.addView(section("MY FRIENDS"))
+
+    val friendsCard = makeCard()
+
+    if (friends.isEmpty()) {
+        friendsCard.addView(
+            text("No friends added yet.", 14f, muted)
+        )
+    } else {
+        friends.forEach { friendId ->
+
+            val friendRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+            }
+
+            friendRow.addView(
+                text(friendId, 14f, cyan, true),
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+
+            friendRow.addView(
+                actionButton(
+                    "CHAT",
+                    Color.rgb(20, 85, 110)
+                ) {
+                    startActivity(
+                        Intent(this, ChatActivity::class.java).apply {
+                            putExtra("friend_id", friendId)
+                        }
+                    )
                 }
+            )
 
-                friendRow.addView(
-                    text(friendId, 14f, cyan, true),
-                    LinearLayout.LayoutParams(0, -2, 1f)
-                )
-
-                friendRow.addView(
-                    actionButton(
-                        "CHAT",
-                        Color.rgb(20, 85, 110)
-                    ) {
-                        startActivity(
-                            Intent(this, ChatActivity::class.java).apply {
-                                putExtra("friend_id", friendId)
-                            }
-                        )
-                    }
-                )
-
-                friendsCard.addView(friendRow)
-            }
+            friendsCard.addView(friendRow)
         }
-
-        content.addView(friendsCard)
-
-        content.addView(section("MESSAGES"))
-
-        val empty = makeCard().apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(20), dp(35), dp(20), dp(35))
-        }
-
-        empty.addView(text("✉", 42f, purple, true))
-
-        empty.addView(
-            text("Your conversations", 17f, white, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(12), 0, dp(8))
-            }
-        )
-
-        empty.addView(
-            text(
-                "Select CHAT beside a friend to open your conversation.",
-                13f,
-                muted
-            ).apply {
-                gravity = Gravity.CENTER
-            }
-        )
-
-        content.addView(empty)
     }
 
+    content.addView(friendsCard)
+
+    content.addView(section("MESSAGES"))
+
+    val messagesCard = makeCard()
+
+    val messagePrefs = getSharedPreferences(
+        "qovra_local_messages",
+        Context.MODE_PRIVATE
+    )
+
+    val conversations = friends.map { friendId ->
+        var preview = "No messages yet"
+        var lastTime = 0L
+
+        try {
+            val raw = messagePrefs.getString(
+                "chat_$friendId",
+                "[]"
+            ) ?: "[]"
+
+            val array = org.json.JSONArray(raw)
+
+            if (array.length() > 0) {
+                val last = array.optJSONObject(array.length() - 1)
+
+                if (last != null) {
+                    val message = last.optString("text", "")
+                    val mine = last.optBoolean("mine", false)
+
+                    preview = if (mine) {
+                        "You: $message"
+                    } else {
+                        message
+                    }
+
+                    lastTime = last.optLong("time", 0L)
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        Triple(friendId, preview, lastTime)
+    }.sortedByDescending { it.third }
+
+    if (conversations.isEmpty()) {
+        messagesCard.addView(
+            text("Your conversations will appear here.", 14f, muted)
+        )
+    } else {
+        conversations.forEach { conversation ->
+
+            val friendId = conversation.first
+            val preview = conversation.second
+            val timestamp = conversation.third
+
+            val messageRow = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
+            }
+
+            val topRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+
+            topRow.addView(
+                text(friendId, 14f, cyan, true),
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+
+            val timeText = if (timestamp <= 0L) {
+                ""
+            } else {
+                val dateFormat = SimpleDateFormat(
+                    "yyyyMMdd",
+                    Locale.getDefault()
+                )
+
+                val today = dateFormat.format(Date())
+                val messageDay = dateFormat.format(Date(timestamp))
+
+                if (today == messageDay) {
+                    SimpleDateFormat(
+                        "hh:mm a",
+                        Locale.getDefault()
+                    ).format(Date(timestamp))
+                } else {
+                    SimpleDateFormat(
+                        "dd MMM",
+                        Locale.getDefault()
+                    ).format(Date(timestamp))
+                }
+            }
+
+            topRow.addView(
+                text(timeText, 11f, muted)
+            )
+
+            messageRow.addView(topRow)
+
+            messageRow.addView(
+                text(
+                    preview,
+                    13f,
+                    muted
+                ).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(6), 0, 0)
+                }
+            )
+
+            messageRow.setOnClickListener {
+                startActivity(
+                    Intent(this, ChatActivity::class.java).apply {
+                        putExtra("friend_id", friendId)
+                    }
+                )
+            }
+
+            messagesCard.addView(messageRow)
+
+            if (conversation != conversations.last()) {
+                val divider = View(this).apply {
+                    setBackgroundColor(Color.rgb(38, 48, 75))
+                }
+
+                messagesCard.addView(
+                    divider,
+                    LinearLayout.LayoutParams(
+                        -1,
+                        dp(1)
+                    )
+                )
+            }
+        }
+    }
+
+    content.addView(messagesCard)
+}
     private fun showNearby() {
         showHeader("Connect without boundaries")
 
