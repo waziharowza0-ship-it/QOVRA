@@ -14,6 +14,8 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -702,7 +704,22 @@ class MainActivity : Activity() {
     private fun showProfile() {
         showHeader("Your QOVRA account")
 
-        content.addView(section("PROFILE"))
+        val prefs = getSharedPreferences(
+            "qovra_account",
+            Context.MODE_PRIVATE
+        )
+
+        val name = prefs.getString(
+            "display_name",
+            null
+        )
+
+        val id = prefs.getString(
+            "qovra_id",
+            null
+        )
+
+        content.addView(section("MY PROFILE"))
 
         val profile = makeCard().apply {
             gravity = Gravity.CENTER
@@ -710,22 +727,108 @@ class MainActivity : Activity() {
 
         profile.addView(text("◉", 52f, cyan, true))
 
-        profile.addView(
-            text("QOVRA USER", 19f, white, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(12), 0, dp(5))
-            }
-        )
+        if (name.isNullOrBlank() || id.isNullOrBlank()) {
 
-        profile.addView(
-            text(
-                "Your profile setup will be available here.",
-                13f,
-                muted
-            ).apply {
-                gravity = Gravity.CENTER
-            }
-        )
+            profile.addView(
+                text("Create your QOVRA account", 18f, white, true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(12), 0, dp(10))
+                }
+            )
+
+            profile.addView(
+                text(
+                    "Create your name and unique QOVRA ID to get started.",
+                    13f,
+                    muted
+                ).apply {
+                    gravity = Gravity.CENTER
+                }
+            )
+
+            profile.addView(
+                actionButton(
+                    "CREATE ACCOUNT",
+                    Color.rgb(20, 85, 110)
+                ) {
+                    startActivity(
+                        Intent(this, AccountActivity::class.java)
+                    )
+                },
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(20)
+                }
+            )
+
+        } else {
+
+            profile.addView(
+                text(name, 22f, white, true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(12), 0, dp(8))
+                }
+            )
+
+            profile.addView(
+                text("YOUR QOVRA ID", 12f, cyan, true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(10), 0, dp(5))
+                }
+            )
+
+            profile.addView(
+                text(id, 22f, white, true).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(5), 0, dp(18))
+                }
+            )
+
+            profile.addView(
+                actionButton(
+                    "COPY MY ID",
+                    Color.rgb(15, 85, 110)
+                ) {
+                    val clipboard =
+                        getSystemService(Context.CLIPBOARD_SERVICE)
+                            as ClipboardManager
+
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText("QOVRA ID", id)
+                    )
+
+                    Toast.makeText(
+                        this,
+                        "QOVRA ID copied",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+
+            profile.addView(
+                actionButton(
+                    "SHARE MY ID",
+                    Color.rgb(75, 45, 125)
+                ) {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(
+                            Intent.EXTRA_TEXT,
+                            "Connect with me on QOVRA.\nMy QOVRA ID: $id"
+                        )
+                    }
+
+                    startActivity(
+                        Intent.createChooser(
+                            shareIntent,
+                            "Share QOVRA ID"
+                        )
+                    )
+                },
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(12)
+                }
+            )
+        }
 
         content.addView(profile)
 
