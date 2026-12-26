@@ -11,12 +11,18 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.content.Context
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.os.Build
 import android.text.Editable
 import android.text.TextWatcher
 import android.widget.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 class ChatActivity : Activity() {
 
@@ -33,8 +39,20 @@ class ChatActivity : Activity() {
     private lateinit var messageInput: EditText
     private lateinit var searchInput: EditText
 
+    private var receiverRegistered = false
+
     private val prefs by lazy {
         getSharedPreferences("qovra_local_messages", Context.MODE_PRIVATE)
+    }
+
+    private val messageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.getStringExtra("friend_id") == friendId) {
+                runOnUiThread {
+                    renderMessages()
+                }
+            }
+        }
     }
 
     private data class LocalMessage(
@@ -107,7 +125,7 @@ class ChatActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
         titleBox.addView(label(friendId, 17f, cyan, true))
-        titleBox.addView(label("LOCAL CHAT • NOT CONNECTED", 9f, muted))
+        titleBox.addView(label("BLUETOOTH CHAT", 9f, muted))
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
 
         val searchButton = label("SEARCH", 10f, cyan, true).apply {
@@ -226,6 +244,41 @@ class ChatActivity : Activity() {
         renderMessages()
     }
 
+    override fun onStart() {
+        super.onStart()
+
+        if (!receiverRegistered) {
+            val filter = IntentFilter("com.raju.qovra.MESSAGE_RECEIVED")
+
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(
+                    messageReceiver,
+                    filter,
+                    Context.RECEIVER_NOT_EXPORTED
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(messageReceiver, filter)
+            }
+
+            receiverRegistered = true
+        }
+
+        renderMessages()
+    }
+
+    override fun onStop() {
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(messageReceiver)
+            } catch (_: Exception) {
+            }
+            receiverRegistered = false
+        }
+
+        super.onStop()
+    }
+
     private fun storageKey(): String = "chat_" + friendId
 
     private fun readMessages(): MutableList<LocalMessage> {
@@ -233,7 +286,7 @@ class ChatActivity : Activity() {
         val result = mutableListOf<LocalMessage>()
 
         try {
-            val array = org.json.JSONArray(raw)
+            val array = JSONArray(raw)
 
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
@@ -256,10 +309,10 @@ class ChatActivity : Activity() {
     }
 
     private fun saveMessages(messages: List<LocalMessage>) {
-        val array = org.json.JSONArray()
+        val array = JSONArray()
 
         messages.forEach { message ->
-            val item = org.json.JSONObject()
+            val item = JSONObject()
             item.put("mine", message.mine)
             item.put("text", message.text)
             item.put("time", message.time)
@@ -275,6 +328,45 @@ class ChatActivity : Activity() {
         val value = messageInput.text.toString().trim()
         if (value.isEmpty()) return
 
+        val accountPrefs = getSharedPreferences(
+            "qovra_account",
+            Context.MODE_PRIVATE
+        )
+
+        val myId = accountPrefs.getString(
+            "qovra_id",
+            ""
+        ).orEmpty()
+
+        if (!myId.matches(Regex("^QV-[A-F0-9]{8}$"))) {
+            Toast.makeText(
+                this,
+                "Create your QOVRA account first",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val packet = JSONObject().apply {
+            put("from", myId)
+            put("to", friendId)
+            put("text", value)
+            put("time", System.currentTimeMillis())
+        }
+
+        val bytes = packet.toString().toByteArray(Charsets.UTF_8)
+
+        val manager = NearbyConnectionManager.activeInstance
+
+        if (manager == null || !manager.sendMessage(bytes)) {
+            Toast.makeText(
+                this,
+                "Bluetooth chat connection is not ready",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
         val messages = readMessages()
 
         messages.add(
@@ -288,6 +380,12 @@ class ChatActivity : Activity() {
         saveMessages(messages)
         messageInput.text.clear()
         renderMessages()
+
+        Toast.makeText(
+            this,
+            "Message submitted to Bluetooth",
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun confirmClearConversation() {
@@ -338,6 +436,8 @@ class ChatActivity : Activity() {
     }
 
     private fun renderMessages() {
+        if (!::messageList.isInitialized) return
+
         messageList.removeAllViews()
 
         val allMessages = readMessages()
@@ -359,7 +459,7 @@ class ChatActivity : Activity() {
         if (allMessages.isEmpty()) {
             messageList.addView(
                 label(
-                    "Your local conversation starts here.\nMessages are saved on this phone only.",
+                    "Your conversation starts here.\nConnect another QOVRA phone to send messages.",
                     13f,
                     muted
                 ).apply {
