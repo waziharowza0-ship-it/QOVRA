@@ -10,6 +10,9 @@ import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.content.Context
 import android.widget.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class ChatActivity : Activity() {
 
@@ -28,6 +31,12 @@ class ChatActivity : Activity() {
     private val prefs by lazy {
         getSharedPreferences("qovra_local_messages", Context.MODE_PRIVATE)
     }
+
+    private data class LocalMessage(
+        val mine: Boolean,
+        val text: String,
+        val time: Long
+    )
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -48,6 +57,14 @@ class ChatActivity : Activity() {
         textSize = size
         setTextColor(color)
         if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun formatTime(time: Long): String {
+        if (time <= 0L) return ""
+        return SimpleDateFormat(
+            "dd MMM, hh:mm a",
+            Locale.getDefault()
+        ).format(Date(time))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +97,7 @@ class ChatActivity : Activity() {
             setPadding(dp(8), 0, dp(16), 0)
             setOnClickListener { finish() }
         }
+
         header.addView(back)
 
         val titleBox = LinearLayout(this).apply {
@@ -89,7 +107,11 @@ class ChatActivity : Activity() {
         titleBox.addView(label(friendId, 18f, cyan, true))
         titleBox.addView(label("LOCAL CHAT • NOT CONNECTED", 10f, muted))
 
-        header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(
+            titleBox,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
         root.addView(header)
 
         messageScroll = ScrollView(this).apply {
@@ -102,6 +124,7 @@ class ChatActivity : Activity() {
         }
 
         messageScroll.addView(messageList)
+
         root.addView(
             messageScroll,
             LinearLayout.LayoutParams(-1, 0, 1f)
@@ -156,17 +179,25 @@ class ChatActivity : Activity() {
 
     private fun storageKey(): String = "chat_" + friendId
 
-    private fun readMessages(): MutableList<Pair<Boolean, String>> {
+    private fun readMessages(): MutableList<LocalMessage> {
         val raw = prefs.getString(storageKey(), "[]") ?: "[]"
-        val result = mutableListOf<Pair<Boolean, String>>()
+        val result = mutableListOf<LocalMessage>()
 
         try {
             val array = org.json.JSONArray(raw)
 
             for (i in 0 until array.length()) {
-                val item = array.getJSONObject(i)
+                val item = array.optJSONObject(i) ?: continue
+
+                val text = item.optString("text", "")
+                if (text.isEmpty()) continue
+
                 result.add(
-                    item.optBoolean("mine") to item.optString("text")
+                    LocalMessage(
+                        mine = item.optBoolean("mine", false),
+                        text = text,
+                        time = item.optLong("time", 0L)
+                    )
                 )
             }
         } catch (_: Exception) {
@@ -175,13 +206,14 @@ class ChatActivity : Activity() {
         return result
     }
 
-    private fun saveMessages(messages: List<Pair<Boolean, String>>) {
+    private fun saveMessages(messages: List<LocalMessage>) {
         val array = org.json.JSONArray()
 
-        messages.forEach { (mine, value) ->
+        messages.forEach { message ->
             val item = org.json.JSONObject()
-            item.put("mine", mine)
-            item.put("text", value)
+            item.put("mine", message.mine)
+            item.put("text", message.text)
+            item.put("time", message.time)
             array.put(item)
         }
 
@@ -195,7 +227,14 @@ class ChatActivity : Activity() {
         if (value.isEmpty()) return
 
         val messages = readMessages()
-        messages.add(true to value)
+
+        messages.add(
+            LocalMessage(
+                mine = true,
+                text = value,
+                time = System.currentTimeMillis()
+            )
+        )
 
         saveMessages(messages)
         messageInput.text.clear()
@@ -204,6 +243,7 @@ class ChatActivity : Activity() {
 
     private fun renderMessages() {
         messageList.removeAllViews()
+
         val messages = readMessages()
 
         if (messages.isEmpty()) {
@@ -220,27 +260,48 @@ class ChatActivity : Activity() {
             return
         }
 
-        messages.forEach { (mine, value) ->
-            val bubble = TextView(this).apply {
-                text = value
-                textSize = 15f
-                setTextColor(white)
-                setPadding(dp(14), dp(10), dp(14), dp(10))
+        messages.forEach { message ->
+
+            val bubbleContent = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 background = rounded(
-                    if (mine) Color.rgb(15, 85, 110) else card,
+                    if (message.mine) Color.rgb(15, 85, 110) else card,
                     16
                 )
-                maxWidth =
-                    (resources.displayMetrics.widthPixels * 0.76f).toInt()
+                setPadding(dp(14), dp(10), dp(14), dp(7))
             }
+
+            val messageText = label(
+                message.text,
+                15f,
+                white
+            )
+
+            bubbleContent.addView(messageText)
+
+            val timeText = label(
+                formatTime(message.time),
+                10f,
+                Color.rgb(190, 205, 220)
+            ).apply {
+                gravity = Gravity.END
+                setPadding(0, dp(5), 0, 0)
+            }
+
+            if (message.time > 0L) {
+                bubbleContent.addView(timeText)
+            }
+
+            bubbleContent.maxWidth =
+                (resources.displayMetrics.widthPixels * 0.76f).toInt()
 
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = if (mine) Gravity.END else Gravity.START
+                gravity = if (message.mine) Gravity.END else Gravity.START
                 setPadding(0, dp(4), 0, dp(4))
             }
 
-            row.addView(bubble)
+            row.addView(bubbleContent)
             messageList.addView(row)
         }
 
