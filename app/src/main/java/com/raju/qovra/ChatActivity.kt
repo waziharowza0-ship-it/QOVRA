@@ -29,7 +29,10 @@ class ChatActivity : Activity() {
     private lateinit var messageInput: EditText
 
     private val prefs by lazy {
-        getSharedPreferences("qovra_local_messages", Context.MODE_PRIVATE)
+        getSharedPreferences(
+            "qovra_local_messages",
+            Context.MODE_PRIVATE
+        )
     }
 
     private data class LocalMessage(
@@ -56,11 +59,15 @@ class ChatActivity : Activity() {
         text = value
         textSize = size
         setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+
+        if (bold) {
+            typeface = Typeface.DEFAULT_BOLD
+        }
     }
 
     private fun formatTime(time: Long): String {
         if (time <= 0L) return ""
+
         return SimpleDateFormat(
             "dd MMM, hh:mm a",
             Locale.getDefault()
@@ -82,7 +89,12 @@ class ChatActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(12))
+            setPadding(
+                dp(16),
+                dp(14),
+                dp(16),
+                dp(12)
+            )
             setBackgroundColor(bg)
         }
 
@@ -95,7 +107,9 @@ class ChatActivity : Activity() {
         val back = label("‹", 34f, purple, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(8), 0, dp(16), 0)
-            setOnClickListener { finish() }
+            setOnClickListener {
+                finish()
+            }
         }
 
         header.addView(back)
@@ -104,8 +118,13 @@ class ChatActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
 
-        titleBox.addView(label(friendId, 18f, cyan, true))
-        titleBox.addView(label("LOCAL CHAT • NOT CONNECTED", 10f, muted))
+        titleBox.addView(
+            label(friendId, 18f, cyan, true)
+        )
+
+        titleBox.addView(
+            label("LOCAL CHAT • NOT CONNECTED", 10f, muted)
+        )
 
         header.addView(
             titleBox,
@@ -120,7 +139,12 @@ class ChatActivity : Activity() {
 
         messageList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(10), dp(4), dp(12))
+            setPadding(
+                dp(4),
+                dp(10),
+                dp(4),
+                dp(12)
+            )
         }
 
         messageScroll.addView(messageList)
@@ -134,7 +158,12 @@ class ChatActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(card, 16)
-            setPadding(dp(10), dp(6), dp(6), dp(6))
+            setPadding(
+                dp(10),
+                dp(6),
+                dp(6),
+                dp(6)
+            )
         }
 
         messageInput = EditText(this).apply {
@@ -146,7 +175,13 @@ class ChatActivity : Activity() {
             minLines = 1
             imeOptions = EditorInfo.IME_ACTION_SEND
             background = null
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+
+            setPadding(
+                dp(8),
+                dp(8),
+                dp(8),
+                dp(8)
+            )
 
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEND) {
@@ -165,9 +200,21 @@ class ChatActivity : Activity() {
 
         val send = label("SEND", 12f, white, true).apply {
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(15, 85, 110), 12)
-            setPadding(dp(15), dp(13), dp(15), dp(13))
-            setOnClickListener { sendMessage() }
+            background = rounded(
+                Color.rgb(15, 85, 110),
+                12
+            )
+
+            setPadding(
+                dp(15),
+                dp(13),
+                dp(15),
+                dp(13)
+            )
+
+            setOnClickListener {
+                sendMessage()
+            }
         }
 
         composer.addView(send)
@@ -177,10 +224,16 @@ class ChatActivity : Activity() {
         renderMessages()
     }
 
-    private fun storageKey(): String = "chat_" + friendId
+    private fun storageKey(): String {
+        return "chat_" + friendId
+    }
 
     private fun readMessages(): MutableList<LocalMessage> {
-        val raw = prefs.getString(storageKey(), "[]") ?: "[]"
+        val raw = prefs.getString(
+            storageKey(),
+            "[]"
+        ) ?: "[]"
+
         val result = mutableListOf<LocalMessage>()
 
         try {
@@ -190,6 +243,7 @@ class ChatActivity : Activity() {
                 val item = array.optJSONObject(i) ?: continue
 
                 val text = item.optString("text", "")
+
                 if (text.isEmpty()) continue
 
                 result.add(
@@ -206,14 +260,18 @@ class ChatActivity : Activity() {
         return result
     }
 
-    private fun saveMessages(messages: List<LocalMessage>) {
+    private fun saveMessages(
+        messages: List<LocalMessage>
+    ) {
         val array = org.json.JSONArray()
 
         messages.forEach { message ->
             val item = org.json.JSONObject()
+
             item.put("mine", message.mine)
             item.put("text", message.text)
             item.put("time", message.time)
+
             array.put(item)
         }
 
@@ -223,7 +281,10 @@ class ChatActivity : Activity() {
     }
 
     private fun sendMessage() {
-        val value = messageInput.text.toString().trim()
+        val value = messageInput.text
+            .toString()
+            .trim()
+
         if (value.isEmpty()) return
 
         val messages = readMessages()
@@ -237,7 +298,9 @@ class ChatActivity : Activity() {
         )
 
         saveMessages(messages)
+
         messageInput.text.clear()
+
         renderMessages()
     }
 
@@ -253,7 +316,13 @@ class ChatActivity : Activity() {
                 muted
             ).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(18), dp(35), dp(18), dp(35))
+
+                setPadding(
+                    dp(18),
+                    dp(35),
+                    dp(18),
+                    dp(35)
+                )
             }
 
             messageList.addView(empty)
@@ -264,18 +333,33 @@ class ChatActivity : Activity() {
 
             val bubbleContent = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
+
                 background = rounded(
-                    if (message.mine) Color.rgb(15, 85, 110) else card,
+                    if (message.mine) {
+                        Color.rgb(15, 85, 110)
+                    } else {
+                        card
+                    },
                     16
                 )
-                setPadding(dp(14), dp(10), dp(14), dp(7))
+
+                setPadding(
+                    dp(14),
+                    dp(10),
+                    dp(14),
+                    dp(7)
+                )
             }
 
             val messageText = label(
                 message.text,
                 15f,
                 white
-            )
+            ).apply {
+                maxWidth = (
+                    resources.displayMetrics.widthPixels * 0.76f
+                ).toInt()
+            }
 
             bubbleContent.addView(messageText)
 
@@ -292,22 +376,35 @@ class ChatActivity : Activity() {
                 bubbleContent.addView(timeText)
             }
 
-            val maxBubbleWidth =
-    (resources.displayMetrics.widthPixels * 0.76f).toInt()
-bubbleContent.layoutParams = LinearLayout.LayoutParams(-2, -2)
-
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = if (message.mine) Gravity.END else Gravity.START
-                setPadding(0, dp(4), 0, dp(4))
+
+                gravity = if (message.mine) {
+                    Gravity.END
+                } else {
+                    Gravity.START
+                }
+
+                setPadding(
+                    0,
+                    dp(4),
+                    0,
+                    dp(4)
+                )
             }
 
-            row.addView(bubbleContent)
+            row.addView(
+                bubbleContent,
+                LinearLayout.LayoutParams(-2, -2)
+            )
+
             messageList.addView(row)
         }
 
         messageScroll.post {
-            messageScroll.fullScroll(ScrollView.FOCUS_DOWN)
+            messageScroll.fullScroll(
+                ScrollView.FOCUS_DOWN
+            )
         }
     }
 }
