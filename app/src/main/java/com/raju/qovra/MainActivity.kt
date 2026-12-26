@@ -304,11 +304,32 @@ class MainActivity : Activity() {
             )
         } else {
             friends.forEach { friendId ->
-                friendsCard.addView(
-                    text(friendId, 16f, cyan, true).apply {
-                        setPadding(0, dp(8), 0, dp(8))
+
+                val friendRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(8), 0, dp(8))
+                }
+
+                friendRow.addView(
+                    text(friendId, 14f, cyan, true),
+                    LinearLayout.LayoutParams(0, -2, 1f)
+                )
+
+                friendRow.addView(
+                    actionButton(
+                        "CHAT",
+                        Color.rgb(20, 85, 110)
+                    ) {
+                        startActivity(
+                            Intent(this, ChatActivity::class.java).apply {
+                                putExtra("friend_id", friendId)
+                            }
+                        )
                     }
                 )
+
+                friendsCard.addView(friendRow)
             }
         }
 
@@ -324,7 +345,7 @@ class MainActivity : Activity() {
         empty.addView(text("✉", 42f, purple, true))
 
         empty.addView(
-            text("No conversations yet", 17f, white, true).apply {
+            text("Your conversations", 17f, white, true).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(12), 0, dp(8))
             }
@@ -332,23 +353,11 @@ class MainActivity : Activity() {
 
         empty.addView(
             text(
-                "Connect with someone nearby to start chatting.",
+                "Select CHAT beside a friend to open your conversation.",
                 13f,
                 muted
             ).apply {
                 gravity = Gravity.CENTER
-            }
-        )
-
-        empty.addView(
-            actionButton(
-                "FIND PEOPLE NEARBY",
-                Color.rgb(20, 85, 110)
-            ) {
-                showPage(2)
-            },
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(22)
             }
         )
 
