@@ -255,6 +255,65 @@ class MainActivity : Activity() {
     private fun showChats() {
         showHeader("Your conversations")
 
+        content.addView(section("FRIENDS"))
+
+        val addFriendCard = makeCard()
+
+        addFriendCard.addView(
+            text("Connect with QOVRA friends", 17f, white, true)
+        )
+
+        addFriendCard.addView(
+            text(
+                "Add a friend using their unique QOVRA ID.",
+                13f,
+                muted
+            ).apply {
+                setPadding(0, dp(8), 0, dp(15))
+            }
+        )
+
+        addFriendCard.addView(
+            actionButton(
+                "ADD FRIEND BY QOVRA ID",
+                Color.rgb(20, 85, 110)
+            ) {
+                startActivity(
+                    Intent(this, FriendsActivity::class.java)
+                )
+            }
+        )
+
+        content.addView(addFriendCard)
+
+        content.addView(section("MY FRIENDS"))
+
+        val friendsCard = makeCard()
+
+        val friends = getSharedPreferences(
+            "qovra_friends",
+            Context.MODE_PRIVATE
+        ).getStringSet(
+            "friend_ids",
+            emptySet()
+        )?.toList()?.sorted() ?: emptyList()
+
+        if (friends.isEmpty()) {
+            friendsCard.addView(
+                text("No friends added yet.", 14f, muted)
+            )
+        } else {
+            friends.forEach { friendId ->
+                friendsCard.addView(
+                    text(friendId, 16f, cyan, true).apply {
+                        setPadding(0, dp(8), 0, dp(8))
+                    }
+                )
+            }
+        }
+
+        content.addView(friendsCard)
+
         content.addView(section("MESSAGES"))
 
         val empty = makeCard().apply {
@@ -281,15 +340,13 @@ class MainActivity : Activity() {
             }
         )
 
-        val findButton = actionButton(
-            "FIND PEOPLE NEARBY",
-            Color.rgb(20, 85, 110)
-        ) {
-            showPage(2)
-        }
-
         empty.addView(
-            findButton,
+            actionButton(
+                "FIND PEOPLE NEARBY",
+                Color.rgb(20, 85, 110)
+            ) {
+                showPage(2)
+            },
             LinearLayout.LayoutParams(-1, -2).apply {
                 topMargin = dp(22)
             }
