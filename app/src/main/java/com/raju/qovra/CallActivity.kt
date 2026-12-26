@@ -1,0 +1,247 @@
+
+package com.raju.qovra
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.os.Bundle
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+
+class CallActivity : Activity() {
+
+    companion object {
+        const val EXTRA_FRIEND_ID = "friend_id"
+        const val EXTRA_CALL_ID = "call_id"
+        const val EXTRA_INCOMING = "incoming"
+
+        const val ACTION_CALL_EVENT = "com.raju.qovra.CALL_EVENT"
+        const val EXTRA_EVENT = "event"
+    }
+
+    private val bg = Color.rgb(7, 10, 25)
+    private val cyan = Color.rgb(0, 220, 255)
+    private val purple = Color.rgb(170, 100, 255)
+    private val white = Color.WHITE
+    private val muted = Color.rgb(150, 165, 190)
+
+    private lateinit var friendId: String
+    private lateinit var callId: String
+    private var incoming = false
+    private var finishedCall = false
+
+    private lateinit var statusText: TextView
+    private lateinit var actionArea: LinearLayout
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radius: Int) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun label(
+        value: String,
+        size: Float,
+        color: Int,
+        bold: Boolean = false
+    ) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        gravity = Gravity.CENTER
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun button(
+        value: String,
+        color: Int,
+        action: () -> Unit
+    ) = label(value, 15f, white, true).apply {
+        background = rounded(color, 16)
+        setPadding(dp(20), dp(16), dp(20), dp(16))
+        isClickable = true
+        setOnClickListener { action() }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        friendId = intent.getStringExtra(EXTRA_FRIEND_ID).orEmpty()
+        callId = intent.getStringExtra(EXTRA_CALL_ID).orEmpty()
+        incoming = intent.getBooleanExtra(EXTRA_INCOMING, false)
+
+        if (!friendId.matches(Regex("^QV-[A-F0-9]{8}$")) ||
+            callId.isBlank()
+        ) {
+            finish()
+            return
+        }
+
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(25), dp(25), dp(25), dp(25))
+            setBackgroundColor(bg)
+        }
+
+        root.addView(
+            label("QOVRA", 30f, cyan, true)
+        )
+
+        root.addView(
+            label("VOICE CALL", 12f, muted, true).apply {
+                setPadding(0, dp(8), 0, dp(55))
+            }
+        )
+
+        root.addView(
+            label("◉", 76f, purple, true).apply {
+                background = rounded(Color.rgb(18, 24, 48), 100)
+                setPadding(dp(30), dp(25), dp(30), dp(25))
+            }
+        )
+
+        root.addView(
+            label(friendId, 21f, white, true).apply {
+                setPadding(0, dp(25), 0, dp(8))
+            }
+        )
+
+        statusText = label(
+            if (incoming) "Incoming call request"
+            else "Calling...",
+            14f,
+            muted
+        )
+
+        root.addView(statusText)
+
+        root.addView(
+            label(
+                "Call signaling only. Voice audio is not available yet.",
+                11f,
+                muted
+            ).apply {
+                setPadding(dp(5), dp(20), dp(5), dp(30))
+            }
+        )
+
+        actionArea = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+
+        root.addView(
+            actionArea,
+            LinearLayout.LayoutParams(-1, -2)
+        )
+
+        setContentView(root)
+        renderActions()
+    }
+
+    private fun renderActions() {
+        actionArea.removeAllViews()
+
+        if (incoming) {
+            actionArea.addView(
+                button("ACCEPT CALL", Color.rgb(20, 130, 75)) {
+                    sendSignal("accept")
+                    incoming = false
+                    statusText.text = "Call request accepted"
+                    renderActions()
+                },
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(12)
+                }
+            )
+
+            actionArea.addView(
+                button("REJECT CALL", Color.rgb(170, 45, 65)) {
+                    sendSignal("reject")
+                    finishCall()
+                },
+                LinearLayout.LayoutParams(-1, -2)
+            )
+        } else {
+            actionArea.addView(
+                button("CANCEL CALL", Color.rgb(170, 45, 65)) {
+                    sendSignal("end")
+                    finishCall()
+                },
+                LinearLayout.LayoutParams(-1, -2)
+            )
+        }
+    }
+
+    private fun sendSignal(event: String) {
+        val myId = getSharedPreferences(
+            "qovra_account",
+            Context.MODE_PRIVATE
+        ).getString("qovra_id", "").orEmpty()
+
+        if (!myId.matches(Regex("^QV-[A-F0-9]{8}$"))) {
+            Toast.makeText(
+                this,
+                "Create your QOVRA account first",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val packet = JSONObject().apply {
+            put("type", "call")
+            put("event", event)
+            put("from", myId)
+            put("to", friendId)
+            put("call_id", callId)
+            put("time", System.currentTimeMillis())
+        }
+
+        val sent = NearbyConnectionManager.activeInstance
+            ?.sendMessage(packet.toString().toByteArray(Charsets.UTF_8))
+            ?: false
+
+        if (!sent) {
+            Toast.makeText(
+                this,
+                "Bluetooth connection is not ready",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private fun finishCall() {
+        if (finishedCall) return
+        finishedCall = true
+        finish()
+    }
+
+    override fun onBackPressed() {
+        if (!finishedCall) {
+            AlertDialog.Builder(this)
+                .setTitle("End call?")
+                .setMessage("Do you want to leave this call screen?")
+                .setNegativeButton("STAY", null)
+                .setPositiveButton("END") { _, _ ->
+                    sendSignal("end")
+                    finishCall()
+                }
+                .show()
+        } else {
+            super.onBackPressed()
+        }
+    }
+}
