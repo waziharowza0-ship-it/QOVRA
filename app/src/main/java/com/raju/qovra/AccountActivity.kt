@@ -142,7 +142,7 @@ class AccountActivity : Activity() {
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 16f
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(14), dp(13), dp(14), dp(13))
             background = GradientDrawable().apply {
                 setColor(Color.rgb(9, 15, 34))
