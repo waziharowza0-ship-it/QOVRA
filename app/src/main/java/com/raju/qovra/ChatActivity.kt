@@ -137,7 +137,7 @@ class ChatActivity : Activity() {
             setHintTextColor(muted)
             setTextColor(white)
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             background = rounded(card, 12)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             visibility = View.GONE
