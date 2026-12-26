@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.content.Intent
 import android.widget.*
 
 class FriendsActivity : Activity() {
@@ -64,7 +65,10 @@ class FriendsActivity : Activity() {
         }
 
         scroll.addView(body)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(-1, 0, 1f)
+        )
 
         body.addView(label("QOVRA", 30f, cyan, true))
         body.addView(
@@ -105,10 +109,7 @@ class FriendsActivity : Activity() {
             setPadding(dp(15), dp(15), dp(15), dp(15))
             isClickable = true
             isFocusable = true
-
-            setOnClickListener {
-                addFriend()
-            }
+            setOnClickListener { addFriend() }
         }
 
         addCard.addView(
@@ -177,7 +178,10 @@ class FriendsActivity : Activity() {
             MODE_PRIVATE
         )
 
-        val myId = account.getString("qovra_id", "")?.uppercase()
+        val myId = account.getString(
+            "qovra_id",
+            ""
+        )?.uppercase()
 
         if (id == myId) {
             Toast.makeText(
@@ -232,23 +236,64 @@ class FriendsActivity : Activity() {
         }
 
         friends.forEach { id ->
+
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, dp(8), 0, dp(8))
             }
 
-            val idText = label(id, 15f, cyan, true)
+            val idText = label(id, 14f, cyan, true)
 
             item.addView(
                 idText,
                 LinearLayout.LayoutParams(0, -2, 1f)
             )
 
-            val remove = label("REMOVE", 11f, white, true).apply {
-                background = rounded(Color.rgb(115, 40, 65), 8)
+            // OPEN CHAT BUTTON
+            val chat = label("CHAT", 11f, white, true).apply {
+                gravity = Gravity.CENTER
+                background = rounded(
+                    Color.rgb(15, 85, 110),
+                    8
+                )
                 setPadding(dp(10), dp(9), dp(10), dp(9))
                 isClickable = true
+                isFocusable = true
+
+                setOnClickListener {
+                    val intent = Intent(
+                        this@FriendsActivity,
+                        ChatActivity::class.java
+                    )
+
+                    intent.putExtra("friend_id", id)
+                    startActivity(intent)
+                }
+            }
+
+            item.addView(
+                chat,
+                LinearLayout.LayoutParams(-2, -2).apply {
+                    marginEnd = dp(8)
+                }
+            )
+
+            // REMOVE FRIEND BUTTON
+            val remove = label(
+                "REMOVE",
+                11f,
+                white,
+                true
+            ).apply {
+                gravity = Gravity.CENTER
+                background = rounded(
+                    Color.rgb(115, 40, 65),
+                    8
+                )
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                isClickable = true
+                isFocusable = true
 
                 setOnClickListener {
                     val updated = prefs.getStringSet(
@@ -263,6 +308,12 @@ class FriendsActivity : Activity() {
                         .apply()
 
                     renderFriends()
+
+                    Toast.makeText(
+                        this@FriendsActivity,
+                        "Friend removed",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
 
@@ -271,4 +322,3 @@ class FriendsActivity : Activity() {
         }
     }
 }
-
