@@ -20,6 +20,7 @@ class NearbyConnectionManager(
     context: Context,
     private val listener: Listener
 ) {
+
     interface Listener {
         fun onStatusChanged(status: String)
         fun onDeviceConnected(device: BluetoothDevice)
@@ -50,9 +51,19 @@ class NearbyConnectionManager(
 
     private var server: BluetoothGattServer? = null
     private var client: BluetoothGatt? = null
+
     private var clientCharacteristic: BluetoothGattCharacteristic? = null
     private var connectedServerDevice: BluetoothDevice? = null
+    private var serverSubscribedDevice: BluetoothDevice? = null
+
+    @Volatile
     private var clientReady = false
+
+    @Volatile
+    private var clientMtu = 23
+
+    @Volatile
+    private var serverMtu = 23
 
     private val messageCharacteristic =
         BluetoothGattCharacteristic(
@@ -86,16 +97,31 @@ class NearbyConnectionManager(
                 newState == BluetoothProfile.STATE_CONNECTED
             ) {
                 connectedServerDevice = device
+                serverMtu = 23
+
                 listener.onDeviceConnected(device)
-                listener.onStatusChanged("Connected to QOVRA device")
+                listener.onStatusChanged("QOVRA device connected")
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+
                 if (connectedServerDevice?.address == device.address) {
                     connectedServerDevice = null
+                    serverMtu = 23
                 }
+
+                if (serverSubscribedDevice?.address == device.address) {
+                    serverSubscribedDevice = null
+                }
+
                 listener.onDeviceDisconnected(device)
                 listener.onStatusChanged("Device disconnected")
             } else if (status != BluetoothGatt.GATT_SUCCESS) {
                 listener.onStatusChanged("GATT connection failed: $status")
+            }
+        }
+
+        override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
+            if (connectedServerDevice?.address == device.address) {
+                serverMtu = mtu.coerceAtLeast(23)
             }
         }
 
@@ -108,14 +134,30 @@ class NearbyConnectionManager(
             offset: Int,
             value: ByteArray
         ) {
+            val enable = value.contentEquals(
+                BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            )
+
+            val disable = value.contentEquals(
+                BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+            )
+
             val valid = descriptor.uuid == CCCD_UUID &&
                 offset == 0 &&
-                value.contentEquals(
-                    BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                )
+                !preparedWrite &&
+                (enable || disable)
 
             if (valid) {
-                descriptor.value = value
+                descriptor.value = value.copyOf()
+
+                if (enable) {
+                    serverSubscribedDevice = device
+                    listener.onStatusChanged("Two-way messaging is ready")
+                } else if (
+                    serverSubscribedDevice?.address == device.address
+                ) {
+                    serverSubscribedDevice = null
+                }
             }
 
             if (responseNeeded) {
@@ -139,27 +181,22 @@ class NearbyConnectionManager(
             offset: Int,
             value: ByteArray
         ) {
-            if (characteristic.uuid == MESSAGE_CHARACTERISTIC_UUID &&
-                offset == 0
-            ) {
-                listener.onMessageReceived(device, value.copyOf())
+            val valid = characteristic.uuid == MESSAGE_CHARACTERISTIC_UUID &&
+                offset == 0 &&
+                !preparedWrite
 
-                if (responseNeeded) {
-                    server?.sendResponse(
-                        device,
-                        requestId,
-                        BluetoothGatt.GATT_SUCCESS,
-                        offset,
-                        value
-                    )
-                }
-            } else if (responseNeeded) {
+            if (valid) {
+                listener.onMessageReceived(device, value.copyOf())
+            }
+
+            if (responseNeeded) {
                 server?.sendResponse(
                     device,
                     requestId,
-                    BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED,
+                    if (valid) BluetoothGatt.GATT_SUCCESS
+                    else BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED,
                     offset,
-                    null
+                    if (valid) value else null
                 )
             }
         }
@@ -178,20 +215,38 @@ class NearbyConnectionManager(
                 listener.onStatusChanged("Connected. Checking QOVRA service...")
                 gatt.requestMtu(512)
                 gatt.discoverServices()
+
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+
                 clientReady = false
+                clientMtu = 23
                 clientCharacteristic = null
+
                 listener.onDeviceDisconnected(gatt.device)
                 listener.onStatusChanged("Device disconnected")
 
                 if (client == gatt) client = null
                 gatt.close()
+
             } else if (status != BluetoothGatt.GATT_SUCCESS) {
+
                 clientReady = false
+                clientMtu = 23
+
                 listener.onStatusChanged("GATT connection failed: $status")
 
                 if (client == gatt) client = null
                 gatt.close()
+            }
+        }
+
+        override fun onMtuChanged(
+            gatt: BluetoothGatt,
+            mtu: Int,
+            status: Int
+        ) {
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                clientMtu = mtu.coerceAtLeast(23)
             }
         }
 
@@ -225,25 +280,42 @@ class NearbyConnectionManager(
             val descriptor = characteristic.getDescriptor(CCCD_UUID)
 
             if (!enabled || descriptor == null) {
-                listener.onStatusChanged("Could not enable message notifications")
+                listener.onStatusChanged(
+                    "Could not enable message notifications"
+                )
                 return
             }
 
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    gatt.writeDescriptor(
+                    val result = gatt.writeDescriptor(
                         descriptor,
                         BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
                     )
+
+                    if (result != BluetoothGatt.GATT_SUCCESS) {
+                        listener.onStatusChanged(
+                            "Could not configure notifications: $result"
+                        )
+                    }
                 } else {
                     @Suppress("DEPRECATION")
                     descriptor.value =
                         BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+
                     @Suppress("DEPRECATION")
-                    gatt.writeDescriptor(descriptor)
+                    val started = gatt.writeDescriptor(descriptor)
+
+                    if (!started) {
+                        listener.onStatusChanged(
+                            "Could not configure notifications"
+                        )
+                    }
                 }
             } catch (_: Exception) {
-                listener.onStatusChanged("Could not configure notifications")
+                listener.onStatusChanged(
+                    "Could not configure notifications"
+                )
             }
         }
 
@@ -256,9 +328,14 @@ class NearbyConnectionManager(
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     clientReady = true
                     listener.onDeviceConnected(gatt.device)
-                    listener.onStatusChanged("QOVRA messaging connection ready")
+                    listener.onStatusChanged(
+                        "QOVRA two-way messaging connection ready"
+                    )
                 } else {
-                    listener.onStatusChanged("Notification setup failed: $status")
+                    clientReady = false
+                    listener.onStatusChanged(
+                        "Notification setup failed: $status"
+                    )
                 }
             }
         }
@@ -295,7 +372,9 @@ class NearbyConnectionManager(
                 appContext,
                 serverCallback
             ) ?: run {
-                listener.onStatusChanged("Could not start QOVRA GATT server")
+                listener.onStatusChanged(
+                    "Could not start QOVRA GATT server"
+                )
                 return false
             }
 
@@ -308,13 +387,16 @@ class NearbyConnectionManager(
 
             if (!openedServer.addService(service)) {
                 openedServer.close()
-                listener.onStatusChanged("Could not register QOVRA service")
+                listener.onStatusChanged(
+                    "Could not register QOVRA service"
+                )
                 return false
             }
 
             server = openedServer
             listener.onStatusChanged("QOVRA connection service is ready")
             true
+
         } catch (_: SecurityException) {
             listener.onStatusChanged("Bluetooth permission is required")
             false
@@ -338,15 +420,22 @@ class NearbyConnectionManager(
                     BluetoothDevice.TRANSPORT_LE
                 )
             } else {
-                device.connectGatt(appContext, false, clientCallback)
+                device.connectGatt(
+                    appContext,
+                    false,
+                    clientCallback
+                )
             }
 
             if (client == null) {
-                listener.onStatusChanged("Could not start GATT connection")
+                listener.onStatusChanged(
+                    "Could not start GATT connection"
+                )
                 false
             } else {
                 true
             }
+
         } catch (_: SecurityException) {
             listener.onStatusChanged("Bluetooth permission is required")
             false
@@ -358,32 +447,88 @@ class NearbyConnectionManager(
 
     @SuppressLint("MissingPermission")
     fun sendMessage(message: ByteArray): Boolean {
-        if (!clientReady || client == null || clientCharacteristic == null) {
-            listener.onStatusChanged("No ready Bluetooth chat connection")
-            return false
-        }
-
         return try {
-            val gatt = client ?: return false
-            val characteristic = clientCharacteristic ?: return false
+
+            // Client side: write message to the connected GATT server.
+            if (clientReady && client != null &&
+                clientCharacteristic != null
+            ) {
+                val gatt = client ?: return false
+                val characteristic =
+                    clientCharacteristic ?: return false
+
+                if (message.size > clientMtu - 3) {
+                    listener.onStatusChanged(
+                        "Message is too large for the current Bluetooth MTU"
+                    )
+                    return false
+                }
+
+                if (Build.VERSION.SDK_INT >= 33) {
+                    val result = gatt.writeCharacteristic(
+                        characteristic,
+                        message,
+                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    )
+
+                    return result == BluetoothGatt.GATT_SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    characteristic.writeType =
+                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+
+                    @Suppress("DEPRECATION")
+                    characteristic.value = message
+
+                    @Suppress("DEPRECATION")
+                    return gatt.writeCharacteristic(characteristic)
+                }
+            }
+
+            // Server side: send a notification back to the subscribed client.
+            val target = serverSubscribedDevice
+            val openedServer = server
+
+            if (target == null || openedServer == null) {
+                listener.onStatusChanged(
+                    "No ready Bluetooth chat connection"
+                )
+                return false
+            }
+
+            if (message.size > serverMtu - 3) {
+                listener.onStatusChanged(
+                    "Message is too large for the current Bluetooth MTU"
+                )
+                return false
+            }
 
             if (Build.VERSION.SDK_INT >= 33) {
-                val result = gatt.writeCharacteristic(
-                    characteristic,
-                    message,
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                val result = openedServer.notifyCharacteristicChanged(
+                    target,
+                    messageCharacteristic,
+                    false,
+                    message
                 )
-                result == BluetoothGatt.GATT_SUCCESS
+
+                result == android.bluetooth.BluetoothStatusCodes.SUCCESS
             } else {
                 @Suppress("DEPRECATION")
-                characteristic.writeType =
-                    BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                messageCharacteristic.value = message
+
                 @Suppress("DEPRECATION")
-                characteristic.value = message
-                @Suppress("DEPRECATION")
-                gatt.writeCharacteristic(characteristic)
+                openedServer.notifyCharacteristicChanged(
+                    target,
+                    messageCharacteristic,
+                    false
+                )
             }
+
+        } catch (_: SecurityException) {
+            listener.onStatusChanged("Bluetooth permission is required")
+            false
         } catch (_: Exception) {
+            listener.onStatusChanged("Bluetooth message could not be sent")
             false
         }
     }
@@ -391,6 +536,7 @@ class NearbyConnectionManager(
     @SuppressLint("MissingPermission")
     fun disconnectClient() {
         clientReady = false
+        clientMtu = 23
         clientCharacteristic = null
 
         try {
@@ -412,7 +558,12 @@ class NearbyConnectionManager(
         } finally {
             server = null
             connectedServerDevice = null
-            if (activeInstance === this) activeInstance = null
+            serverSubscribedDevice = null
+            serverMtu = 23
+
+            if (activeInstance === this) {
+                activeInstance = null
+            }
         }
     }
 }
