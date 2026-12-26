@@ -179,7 +179,7 @@ class MainActivity : Activity() {
                     device: BluetoothDevice,
                     message: ByteArray
                 ) {
-                    // Message transfer will be added in the next stage.
+                    receiveIncomingMessage(message)
                 }
             }
         )
@@ -1129,6 +1129,99 @@ class MainActivity : Activity() {
                 setMargins(dp(10), dp(5), dp(10), dp(8))
             }
         )
+    }
+
+    private fun receiveIncomingMessage(message: ByteArray) {
+        runOnUiThread {
+            try {
+                val packet = org.json.JSONObject(
+                    String(message, Charsets.UTF_8)
+                )
+
+                val from = packet.optString("from", "")
+                val to = packet.optString("to", "")
+                val messageText = packet.optString("text", "").trim()
+                val time = packet.optLong(
+                    "time",
+                    System.currentTimeMillis()
+                )
+
+                val idPattern = Regex("^QV-[A-F0-9]{8}$")
+
+                if (!from.matches(idPattern) ||
+                    !to.matches(idPattern) ||
+                    messageText.isEmpty() ||
+                    messageText.length > 2000
+                ) {
+                    return@runOnUiThread
+                }
+
+                val accountPrefs = getSharedPreferences(
+                    "qovra_account",
+                    Context.MODE_PRIVATE
+                )
+
+                val myId = accountPrefs.getString(
+                    "qovra_id",
+                    ""
+                ).orEmpty()
+
+                if (myId.isEmpty() || to != myId) {
+                    return@runOnUiThread
+                }
+
+                val friendPrefs = getSharedPreferences(
+                    "qovra_friends",
+                    Context.MODE_PRIVATE
+                )
+
+                val friends = friendPrefs.getStringSet(
+                    "friend_ids",
+                    emptySet()
+                ) ?: emptySet()
+
+                if (!friends.contains(from)) {
+                    updateNearbyStatus(
+                        "Message received from unknown QOVRA ID"
+                    )
+                    return@runOnUiThread
+                }
+
+                val messagePrefs = getSharedPreferences(
+                    "qovra_local_messages",
+                    Context.MODE_PRIVATE
+                )
+
+                val key = "chat_$from"
+
+                val array = org.json.JSONArray(
+                    messagePrefs.getString(key, "[]") ?: "[]"
+                )
+
+                val item = org.json.JSONObject()
+                item.put("mine", false)
+                item.put("text", messageText)
+                item.put("time", time)
+
+                array.put(item)
+
+                messagePrefs.edit()
+                    .putString(key, array.toString())
+                    .apply()
+
+                sendBroadcast(
+                    Intent("com.raju.qovra.MESSAGE_RECEIVED").apply {
+                        setPackage(packageName)
+                        putExtra("friend_id", from)
+                    }
+                )
+
+                updateNearbyStatus("New message received from $from")
+
+            } catch (_: Exception) {
+                updateNearbyStatus("Could not read incoming message")
+            }
+        }
     }
 
     override fun onDestroy() {
