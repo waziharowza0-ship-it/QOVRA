@@ -300,14 +300,16 @@ var activeCallId: String? = null
         incoming =
             intent.getBooleanExtra(EXTRA_INCOMING, false)
 
+        
         if (!friendId.matches(
                 Regex("^QV-[A-F0-9]{8}$")
             ) || callId.isBlank()
         ) {
             finish()
             return
-            activeCallId = callId
         }
+
+        activeCallId = callId
 
         window.statusBarColor = bg
         window.navigationBarColor = bg
