@@ -269,7 +269,7 @@ class MainActivity : Activity() {
 
         welcome.addView(
             text(
-                "Message nearby QOVRA friends using direct Bluetooth connections."
+                "Message nearby QOVRA friends using direct Bluetooth connections.",
                 13f,
                 muted
             ).apply {
