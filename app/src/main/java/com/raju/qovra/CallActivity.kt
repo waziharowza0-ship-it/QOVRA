@@ -34,6 +34,8 @@ class CallActivity : Activity() {
         const val EXTRA_INCOMING = "incoming"
         const val ACTION_CALL_EVENT = "com.raju.qovra.CALL_EVENT"
         const val EXTRA_EVENT = "event"
+        @Volatile
+var activeCallId: String? = null
     }
 
     private val bg = Color.rgb(7, 10, 25)
@@ -304,6 +306,7 @@ class CallActivity : Activity() {
         ) {
             finish()
             return
+            activeCallId = callId
         }
 
         window.statusBarColor = bg
@@ -749,6 +752,9 @@ class CallActivity : Activity() {
             callTimeoutRunnable
         )
 
+        if (activeCallId == callId) {
+    activeCallId = null
+}
         mainHandler.removeCallbacks(
             incomingCallTimeoutRunnable
         )
