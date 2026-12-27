@@ -1212,8 +1212,7 @@ if (!validCallId ||
 ) {
     return@runOnUiThread
 }
-                        return@runOnUiThread
-                    }
+
 			val packetTime = packet.optLong("time", 0L)
 			val currentTime = System.currentTimeMillis()
 
