@@ -64,6 +64,7 @@ class CallActivity : Activity() {
     private val callTimeoutRunnable = Runnable {
         if (!incoming && !connected && !finishedCall) {
             statusText.text = "No answer"
+
             sendSignal("end")
 
             Toast.makeText(
@@ -78,8 +79,30 @@ class CallActivity : Activity() {
         }
     }
 
+    private val incomingCallTimeoutRunnable = Runnable {
+        if (incoming && !connected && !finishedCall) {
+            statusText.text = "Missed call"
+
+            stopIncomingAlert()
+            sendSignal("end")
+
+            Toast.makeText(
+                this,
+                "Missed call",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            mainHandler.postDelayed({
+                finishCall()
+            }, 1500L)
+        }
+    }
+
     private val callReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
+        override fun onReceive(
+            context: Context?,
+            intent: Intent?
+        ) {
             if (intent?.action != ACTION_CALL_EVENT) return
 
             val eventFriend =
@@ -91,7 +114,9 @@ class CallActivity : Activity() {
             val event =
                 intent.getStringExtra(EXTRA_EVENT).orEmpty()
 
-            if (eventFriend != friendId || eventCallId != callId) {
+            if (eventFriend != friendId ||
+                eventCallId != callId
+            ) {
                 return
             }
 
@@ -134,11 +159,19 @@ class CallActivity : Activity() {
         action: () -> Unit
     ) = label(value, 14f, white, true).apply {
         background = rounded(color, 16)
-        setPadding(dp(12), dp(17), dp(12), dp(17))
+        setPadding(
+            dp(12),
+            dp(17),
+            dp(12),
+            dp(17)
+        )
         isClickable = true
         isFocusable = true
+
         setOnClickListener {
-            if (!finishedCall) action()
+            if (!finishedCall) {
+                action()
+            }
         }
     }
 
@@ -151,14 +184,25 @@ class CallActivity : Activity() {
     ) {
         parent.addView(
             button(title, color, action),
-            LinearLayout.LayoutParams(0, -2, weight).apply {
-                setMargins(dp(5), 0, dp(5), 0)
+            LinearLayout.LayoutParams(
+                0,
+                -2,
+                weight
+            ).apply {
+                setMargins(
+                    dp(5),
+                    0,
+                    dp(5),
+                    0
+                )
             }
         )
     }
 
     private fun startIncomingAlert() {
-        if (!incoming || alertActive || finishedCall) return
+        if (!incoming || alertActive || finishedCall) {
+            return
+        }
 
         alertActive = true
 
@@ -191,7 +235,9 @@ class CallActivity : Activity() {
                     ?.defaultVibrator
             } else {
                 @Suppress("DEPRECATION")
-                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                getSystemService(
+                    Context.VIBRATOR_SERVICE
+                ) as? Vibrator
             }
 
             callVibrator = vibrator
@@ -243,12 +289,18 @@ class CallActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        friendId = intent.getStringExtra(EXTRA_FRIEND_ID).orEmpty()
-        callId = intent.getStringExtra(EXTRA_CALL_ID).orEmpty()
-        incoming = intent.getBooleanExtra(EXTRA_INCOMING, false)
+        friendId =
+            intent.getStringExtra(EXTRA_FRIEND_ID).orEmpty()
 
-        if (!friendId.matches(Regex("^QV-[A-F0-9]{8}$")) ||
-            callId.isBlank()
+        callId =
+            intent.getStringExtra(EXTRA_CALL_ID).orEmpty()
+
+        incoming =
+            intent.getBooleanExtra(EXTRA_INCOMING, false)
+
+        if (!friendId.matches(
+                Regex("^QV-[A-F0-9]{8}$")
+            ) || callId.isBlank()
         ) {
             finish()
             return
@@ -260,55 +312,109 @@ class CallActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(22), dp(20), dp(22), dp(20))
+            setPadding(
+                dp(22),
+                dp(20),
+                dp(22),
+                dp(20)
+            )
             setBackgroundColor(bg)
         }
 
         root.addView(
-            label("QOVRA", 32f, cyan, true)
+            label(
+                "QOVRA",
+                32f,
+                cyan,
+                true
+            )
         )
 
         root.addView(
             label(
-                if (incoming) "INCOMING CALL" else "VOICE CALL",
+                if (incoming) {
+                    "INCOMING CALL"
+                } else {
+                    "VOICE CALL"
+                },
                 12f,
                 muted,
                 true
             ).apply {
-                setPadding(0, dp(8), 0, dp(35))
+                setPadding(
+                    0,
+                    dp(8),
+                    0,
+                    dp(35)
+                )
             }
         )
 
         val avatar = LinearLayout(this).apply {
             gravity = Gravity.CENTER
+
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(card)
                 setStroke(dp(2), purple)
             }
-            setPadding(dp(30), dp(30), dp(30), dp(30))
+
+            setPadding(
+                dp(30),
+                dp(30),
+                dp(30),
+                dp(30)
+            )
         }
 
         avatar.addView(
-            label("◉", 58f, purple, true)
+            label(
+                "◉",
+                58f,
+                purple,
+                true
+            )
         )
 
         root.addView(
             avatar,
-            LinearLayout.LayoutParams(dp(145), dp(145)).apply {
+            LinearLayout.LayoutParams(
+                dp(145),
+                dp(145)
+            ).apply {
                 gravity = Gravity.CENTER
             }
         )
 
         root.addView(
-            label(friendId, 22f, white, true).apply {
-                setPadding(0, dp(25), 0, dp(8))
+            label(
+                friendId,
+                22f,
+                white,
+                true
+            ).apply {
+                setPadding(
+                    0,
+                    dp(25),
+                    0,
+                    dp(8)
+                )
             }
         )
 
         root.addView(
-            label("QOVRA FRIEND", 11f, cyan, true).apply {
-                setPadding(0, 0, 0, dp(18))
+            label(
+                "QOVRA FRIEND",
+                11f,
+                cyan,
+                true
+            ).apply {
+                setPadding(
+                    0,
+                    0,
+                    0,
+                    dp(18)
+                )
             }
         )
 
@@ -316,11 +422,21 @@ class CallActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = rounded(card, 16)
-            setPadding(dp(18), dp(15), dp(18), dp(15))
+
+            setPadding(
+                dp(18),
+                dp(15),
+                dp(18),
+                dp(15)
+            )
         }
 
         statusText = label(
-            if (incoming) "Incoming call request" else "Calling...",
+            if (incoming) {
+                "Incoming call request"
+            } else {
+                "Calling..."
+            },
             15f,
             white,
             true
@@ -338,13 +454,21 @@ class CallActivity : Activity() {
                 11f,
                 muted
             ).apply {
-                setPadding(0, dp(7), 0, 0)
+                setPadding(
+                    0,
+                    dp(7),
+                    0,
+                    0
+                )
             }
         )
 
         root.addView(
             statusCard,
-            LinearLayout.LayoutParams(-1, -2).apply {
+            LinearLayout.LayoutParams(
+                -1,
+                -2
+            ).apply {
                 topMargin = dp(8)
                 bottomMargin = dp(25)
             }
@@ -357,7 +481,10 @@ class CallActivity : Activity() {
 
         root.addView(
             actionArea,
-            LinearLayout.LayoutParams(-1, -2)
+            LinearLayout.LayoutParams(
+                -1,
+                -2
+            )
         )
 
         root.addView(
@@ -367,7 +494,12 @@ class CallActivity : Activity() {
                 cyan,
                 true
             ).apply {
-                setPadding(0, dp(28), 0, dp(7))
+                setPadding(
+                    0,
+                    dp(28),
+                    0,
+                    dp(7)
+                )
             }
         )
 
@@ -385,6 +517,11 @@ class CallActivity : Activity() {
 
         if (incoming) {
             startIncomingAlert()
+
+            mainHandler.postDelayed(
+                incomingCallTimeoutRunnable,
+                30_000L
+            )
         } else {
             mainHandler.postDelayed(
                 callTimeoutRunnable,
@@ -407,7 +544,10 @@ class CallActivity : Activity() {
                 )
             } else {
                 @Suppress("DEPRECATION")
-                registerReceiver(callReceiver, filter)
+                registerReceiver(
+                    callReceiver,
+                    filter
+                )
             }
 
             receiverRegistered = true
@@ -439,6 +579,7 @@ class CallActivity : Activity() {
 
                     connected = true
                     statusText.text = "Call accepted"
+
                     renderActions()
                 }
             }
@@ -484,10 +625,17 @@ class CallActivity : Activity() {
                 green
             ) {
                 if (sendSignal("accept")) {
+                    mainHandler.removeCallbacks(
+                        incomingCallTimeoutRunnable
+                    )
+
                     stopIncomingAlert()
+
                     incoming = false
                     connected = true
+
                     statusText.text = "Call connected"
+
                     renderActions()
                 }
             }
@@ -503,19 +651,28 @@ class CallActivity : Activity() {
 
             actionArea.addView(
                 row,
-                LinearLayout.LayoutParams(-1, -2)
+                LinearLayout.LayoutParams(
+                    -1,
+                    -2
+                )
             )
-
         } else {
             actionArea.addView(
                 button(
-                    if (connected) "END CALL" else "CANCEL CALL",
+                    if (connected) {
+                        "END CALL"
+                    } else {
+                        "CANCEL CALL"
+                    },
                     red
                 ) {
                     sendSignal("end")
                     finishCall()
                 },
-                LinearLayout.LayoutParams(-1, -2)
+                LinearLayout.LayoutParams(
+                    -1,
+                    -2
+                )
             )
         }
     }
@@ -524,9 +681,15 @@ class CallActivity : Activity() {
         val myId = getSharedPreferences(
             "qovra_account",
             Context.MODE_PRIVATE
-        ).getString("qovra_id", "").orEmpty()
+        ).getString(
+            "qovra_id",
+            ""
+        ).orEmpty()
 
-        if (!myId.matches(Regex("^QV-[A-F0-9]{8}$"))) {
+        if (!myId.matches(
+                Regex("^QV-[A-F0-9]{8}$")
+            )
+        ) {
             Toast.makeText(
                 this,
                 "Create your QOVRA account first",
@@ -547,7 +710,9 @@ class CallActivity : Activity() {
 
         val sent = NearbyConnectionManager.activeInstance
             ?.sendMessage(
-                packet.toString().toByteArray(Charsets.UTF_8)
+                packet.toString().toByteArray(
+                    Charsets.UTF_8
+                )
             ) ?: false
 
         if (!sent) {
@@ -565,14 +730,31 @@ class CallActivity : Activity() {
         if (finishedCall) return
 
         finishedCall = true
-        mainHandler.removeCallbacks(callTimeoutRunnable)
+
+        mainHandler.removeCallbacks(
+            callTimeoutRunnable
+        )
+
+        mainHandler.removeCallbacks(
+            incomingCallTimeoutRunnable
+        )
+
         stopIncomingAlert()
+
         finish()
     }
 
     override fun onDestroy() {
-        mainHandler.removeCallbacks(callTimeoutRunnable)
+        mainHandler.removeCallbacks(
+            callTimeoutRunnable
+        )
+
+        mainHandler.removeCallbacks(
+            incomingCallTimeoutRunnable
+        )
+
         stopIncomingAlert()
+
         super.onDestroy()
     }
 
@@ -580,9 +762,16 @@ class CallActivity : Activity() {
         if (!finishedCall) {
             AlertDialog.Builder(this)
                 .setTitle("End call?")
-                .setMessage("Do you want to leave this call?")
-                .setNegativeButton("STAY", null)
-                .setPositiveButton("END") { _, _ ->
+                .setMessage(
+                    "Do you want to leave this call?"
+                )
+                .setNegativeButton(
+                    "STAY",
+                    null
+                )
+                .setPositiveButton(
+                    "END"
+                ) { _, _ ->
                     sendSignal("end")
                     finishCall()
                 }
