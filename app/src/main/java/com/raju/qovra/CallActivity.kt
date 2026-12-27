@@ -3,11 +3,15 @@ package com.raju.qovra
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.BroadcastReceiver
 import android.content.Context
-import android.os.Bundle
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,7 +24,6 @@ class CallActivity : Activity() {
         const val EXTRA_FRIEND_ID = "friend_id"
         const val EXTRA_CALL_ID = "call_id"
         const val EXTRA_INCOMING = "incoming"
-
         const val ACTION_CALL_EVENT = "com.raju.qovra.CALL_EVENT"
         const val EXTRA_EVENT = "event"
     }
@@ -33,11 +36,31 @@ class CallActivity : Activity() {
 
     private lateinit var friendId: String
     private lateinit var callId: String
-    private var incoming = false
-    private var finishedCall = false
-
     private lateinit var statusText: TextView
     private lateinit var actionArea: LinearLayout
+
+    private var incoming = false
+    private var connected = false
+    private var finishedCall = false
+    private var receiverRegistered = false
+
+    private val callReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ACTION_CALL_EVENT) return
+
+            val eventFriend = intent.getStringExtra("friend_id").orEmpty()
+            val eventCallId = intent.getStringExtra("call_id").orEmpty()
+            val event = intent.getStringExtra(EXTRA_EVENT).orEmpty()
+
+            if (eventFriend != friendId || eventCallId != callId) {
+                return
+            }
+
+            runOnUiThread {
+                handleRemoteEvent(event)
+            }
+        }
+    }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -69,6 +92,7 @@ class CallActivity : Activity() {
         background = rounded(color, 16)
         setPadding(dp(20), dp(16), dp(20), dp(16))
         isClickable = true
+        isFocusable = true
         setOnClickListener { action() }
     }
 
@@ -96,9 +120,7 @@ class CallActivity : Activity() {
             setBackgroundColor(bg)
         }
 
-        root.addView(
-            label("QOVRA", 30f, cyan, true)
-        )
+        root.addView(label("QOVRA", 30f, cyan, true))
 
         root.addView(
             label("VOICE CALL", 12f, muted, true).apply {
@@ -120,12 +142,10 @@ class CallActivity : Activity() {
         )
 
         statusText = label(
-            if (incoming) "Incoming call request"
-            else "Calling...",
+            if (incoming) "Incoming call request" else "Calling...",
             14f,
             muted
         )
-
         root.addView(statusText)
 
         root.addView(
@@ -152,16 +172,85 @@ class CallActivity : Activity() {
         renderActions()
     }
 
+    override fun onStart() {
+        super.onStart()
+
+        if (!receiverRegistered) {
+            val filter = IntentFilter(ACTION_CALL_EVENT)
+
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(
+                    callReceiver,
+                    filter,
+                    Context.RECEIVER_NOT_EXPORTED
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(callReceiver, filter)
+            }
+
+            receiverRegistered = true
+        }
+    }
+
+    override fun onStop() {
+        if (receiverRegistered) {
+            try {
+                unregisterReceiver(callReceiver)
+            } catch (_: Exception) {
+            }
+            receiverRegistered = false
+        }
+
+        super.onStop()
+    }
+
+    private fun handleRemoteEvent(event: String) {
+        if (finishedCall) return
+
+        when (event) {
+            "accept" -> {
+                if (!incoming && !connected) {
+                    connected = true
+                    statusText.text = "Call accepted"
+                    renderActions()
+                }
+            }
+
+            "reject" -> {
+                statusText.text = "Call rejected"
+                Toast.makeText(
+                    this,
+                    "Call was rejected",
+                    Toast.LENGTH_SHORT
+                ).show()
+                finishCall()
+            }
+
+            "end" -> {
+                statusText.text = "Call ended"
+                Toast.makeText(
+                    this,
+                    "The other person ended the call",
+                    Toast.LENGTH_SHORT
+                ).show()
+                finishCall()
+            }
+        }
+    }
+
     private fun renderActions() {
         actionArea.removeAllViews()
 
         if (incoming) {
             actionArea.addView(
                 button("ACCEPT CALL", Color.rgb(20, 130, 75)) {
-                    sendSignal("accept")
-                    incoming = false
-                    statusText.text = "Call request accepted"
-                    renderActions()
+                    if (sendSignal("accept")) {
+                        incoming = false
+                        connected = true
+                        statusText.text = "Call connected"
+                        renderActions()
+                    }
                 },
                 LinearLayout.LayoutParams(-1, -2).apply {
                     bottomMargin = dp(12)
@@ -177,7 +266,10 @@ class CallActivity : Activity() {
             )
         } else {
             actionArea.addView(
-                button("CANCEL CALL", Color.rgb(170, 45, 65)) {
+                button(
+                    if (connected) "END CALL" else "CANCEL CALL",
+                    Color.rgb(170, 45, 65)
+                ) {
                     sendSignal("end")
                     finishCall()
                 },
@@ -186,7 +278,7 @@ class CallActivity : Activity() {
         }
     }
 
-    private fun sendSignal(event: String) {
+    private fun sendSignal(event: String): Boolean {
         val myId = getSharedPreferences(
             "qovra_account",
             Context.MODE_PRIVATE
@@ -198,7 +290,7 @@ class CallActivity : Activity() {
                 "Create your QOVRA account first",
                 Toast.LENGTH_SHORT
             ).show()
-            return
+            return false
         }
 
         val packet = JSONObject().apply {
@@ -211,8 +303,9 @@ class CallActivity : Activity() {
         }
 
         val sent = NearbyConnectionManager.activeInstance
-            ?.sendMessage(packet.toString().toByteArray(Charsets.UTF_8))
-            ?: false
+            ?.sendMessage(
+                packet.toString().toByteArray(Charsets.UTF_8)
+            ) ?: false
 
         if (!sent) {
             Toast.makeText(
@@ -221,6 +314,8 @@ class CallActivity : Activity() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+
+        return sent
     }
 
     private fun finishCall() {
@@ -233,7 +328,7 @@ class CallActivity : Activity() {
         if (!finishedCall) {
             AlertDialog.Builder(this)
                 .setTitle("End call?")
-                .setMessage("Do you want to leave this call screen?")
+                .setMessage("Do you want to leave this call?")
                 .setNegativeButton("STAY", null)
                 .setPositiveButton("END") { _, _ ->
                     sendSignal("end")
