@@ -10,10 +10,16 @@ import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -48,6 +54,10 @@ class CallActivity : Activity() {
     private var connected = false
     private var finishedCall = false
     private var receiverRegistered = false
+
+    private var incomingRingtone: Ringtone? = null
+    private var callVibrator: Vibrator? = null
+    private var alertActive = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -145,6 +155,89 @@ class CallActivity : Activity() {
                 setMargins(dp(5), 0, dp(5), 0)
             }
         )
+    }
+
+    private fun startIncomingAlert() {
+        if (!incoming || alertActive || finishedCall) return
+
+        alertActive = true
+
+        try {
+            val ringtoneUri: Uri? =
+                RingtoneManager.getDefaultUri(
+                    RingtoneManager.TYPE_RINGTONE
+                )
+
+            if (ringtoneUri != null) {
+                incomingRingtone =
+                    RingtoneManager.getRingtone(
+                        applicationContext,
+                        ringtoneUri
+                    )
+
+                if (Build.VERSION.SDK_INT >= 28) {
+                    incomingRingtone?.isLooping = true
+                }
+
+                incomingRingtone?.play()
+            }
+        } catch (_: Exception) {
+            incomingRingtone = null
+        }
+
+        try {
+            val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+                getSystemService(VibratorManager::class.java)
+                    ?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+
+            callVibrator = vibrator
+
+            if (vibrator?.hasVibrator() == true) {
+                val pattern = longArrayOf(
+                    0L,
+                    700L,
+                    500L,
+                    700L,
+                    1000L
+                )
+
+                if (Build.VERSION.SDK_INT >= 26) {
+                    vibrator.vibrate(
+                        VibrationEffect.createWaveform(
+                            pattern,
+                            0
+                        )
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(pattern, 0)
+                }
+            }
+        } catch (_: Exception) {
+            callVibrator = null
+        }
+    }
+
+    private fun stopIncomingAlert() {
+        alertActive = false
+
+        try {
+            incomingRingtone?.stop()
+        } catch (_: Exception) {
+        }
+
+        incomingRingtone = null
+
+        try {
+            callVibrator?.cancel()
+        } catch (_: Exception) {
+        }
+
+        callVibrator = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -290,7 +383,9 @@ class CallActivity : Activity() {
 
         renderActions()
 
-        if (!incoming) {
+        if (incoming) {
+            startIncomingAlert()
+        } else {
             mainHandler.postDelayed(
                 callTimeoutRunnable,
                 30_000L
@@ -389,6 +484,7 @@ class CallActivity : Activity() {
                 green
             ) {
                 if (sendSignal("accept")) {
+                    stopIncomingAlert()
                     incoming = false
                     connected = true
                     statusText.text = "Call connected"
@@ -470,11 +566,13 @@ class CallActivity : Activity() {
 
         finishedCall = true
         mainHandler.removeCallbacks(callTimeoutRunnable)
+        stopIncomingAlert()
         finish()
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacks(callTimeoutRunnable)
+        stopIncomingAlert()
         super.onDestroy()
     }
 
