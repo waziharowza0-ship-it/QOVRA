@@ -12,6 +12,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -44,13 +46,37 @@ class CallActivity : Activity() {
     private var finishedCall = false
     private var receiverRegistered = false
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val callTimeoutRunnable = Runnable {
+        if (!incoming && !connected && !finishedCall) {
+            statusText.text = "No answer"
+            sendSignal("end")
+
+            Toast.makeText(
+                this,
+                "No answer. Call ended.",
+                Toast.LENGTH_SHORT
+            ).show()
+
+            mainHandler.postDelayed({
+                finishCall()
+            }, 1500L)
+        }
+    }
+
     private val callReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != ACTION_CALL_EVENT) return
 
-            val eventFriend = intent.getStringExtra("friend_id").orEmpty()
-            val eventCallId = intent.getStringExtra("call_id").orEmpty()
-            val event = intent.getStringExtra(EXTRA_EVENT).orEmpty()
+            val eventFriend =
+                intent.getStringExtra("friend_id").orEmpty()
+
+            val eventCallId =
+                intent.getStringExtra("call_id").orEmpty()
+
+            val event =
+                intent.getStringExtra(EXTRA_EVENT).orEmpty()
 
             if (eventFriend != friendId || eventCallId != callId) {
                 return
@@ -146,6 +172,7 @@ class CallActivity : Activity() {
             14f,
             muted
         )
+
         root.addView(statusText)
 
         root.addView(
@@ -170,6 +197,13 @@ class CallActivity : Activity() {
 
         setContentView(root)
         renderActions()
+
+        if (!incoming) {
+            mainHandler.postDelayed(
+                callTimeoutRunnable,
+                30_000L
+            )
+        }
     }
 
     override fun onStart() {
@@ -199,6 +233,7 @@ class CallActivity : Activity() {
                 unregisterReceiver(callReceiver)
             } catch (_: Exception) {
             }
+
             receiverRegistered = false
         }
 
@@ -211,6 +246,8 @@ class CallActivity : Activity() {
         when (event) {
             "accept" -> {
                 if (!incoming && !connected) {
+                    mainHandler.removeCallbacks(callTimeoutRunnable)
+
                     connected = true
                     statusText.text = "Call accepted"
                     renderActions()
@@ -219,21 +256,25 @@ class CallActivity : Activity() {
 
             "reject" -> {
                 statusText.text = "Call rejected"
+
                 Toast.makeText(
                     this,
                     "Call was rejected",
                     Toast.LENGTH_SHORT
                 ).show()
+
                 finishCall()
             }
 
             "end" -> {
                 statusText.text = "Call ended"
+
                 Toast.makeText(
                     this,
                     "The other person ended the call",
                     Toast.LENGTH_SHORT
                 ).show()
+
                 finishCall()
             }
         }
@@ -290,6 +331,7 @@ class CallActivity : Activity() {
                 "Create your QOVRA account first",
                 Toast.LENGTH_SHORT
             ).show()
+
             return false
         }
 
@@ -320,8 +362,15 @@ class CallActivity : Activity() {
 
     private fun finishCall() {
         if (finishedCall) return
+
         finishedCall = true
+        mainHandler.removeCallbacks(callTimeoutRunnable)
         finish()
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(callTimeoutRunnable)
+        super.onDestroy()
     }
 
     override fun onBackPressed() {
