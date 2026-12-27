@@ -74,6 +74,18 @@ class NearbyConnectionManager(
 
     private var clientCharacteristic: BluetoothGattCharacteristic? = null
     private var connectedServerDevice: BluetoothDevice? = null
+	fun isConnectionReady(): Boolean {
+    val clientConnected =
+        clientReady &&
+        client != null &&
+        clientCharacteristic != null
+
+    val serverConnected =
+        server != null &&
+        serverSubscribedDevice != null
+
+    return clientConnected || serverConnected
+}
     @Volatile
 	private var serverSubscribedDevice: BluetoothDevice? = null
 
