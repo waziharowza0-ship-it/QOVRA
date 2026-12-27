@@ -1232,7 +1232,7 @@ if (!validCallId ||
                         }
 
                         // Reject another call while busy
-                        if (currentCall != null) {
+                        if (!currentCall.isNullOrBlank()) {
                             val busyPacket = org.json.JSONObject().apply {
                                 put("type", "call")
                                 put("event", "reject")
@@ -1272,8 +1272,10 @@ if (!validCallId ||
                                 }
                             )
                         } catch (_: Exception) {
-                            CallActivity.activeCallId = null
-                        }
+    if (CallActivity.activeCallId == callId) {
+        CallActivity.activeCallId = null
+    }
+}
 
                     } else {
                         sendBroadcast(
