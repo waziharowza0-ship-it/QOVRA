@@ -42,6 +42,7 @@ class ChatActivity : Activity() {
     private lateinit var connectionStatus: TextView
 
     private var receiverRegistered = false
+    private var connectionReceiverRegistered = false
 
     private val prefs by lazy {
         getSharedPreferences("qovra_local_messages", Context.MODE_PRIVATE)
@@ -54,6 +55,13 @@ class ChatActivity : Activity() {
                     renderMessages()
                 }
             }
+        }
+    }
+
+    private val connectionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val connected = intent?.getBooleanExtra("connected", false) ?: false
+            updateConnectionStatus(connected)
         }
     }
 
@@ -82,6 +90,20 @@ class ChatActivity : Activity() {
         textSize = size
         setTextColor(color)
         if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+
+    private fun updateConnectionStatus(connected: Boolean) {
+        if (!::connectionStatus.isInitialized) return
+
+        connectionStatus.text = if (connected) {
+            "BLUETOOTH: CONNECTED"
+        } else {
+            "BLUETOOTH: DISCONNECTED"
+        }
+
+        connectionStatus.setTextColor(
+            if (connected) cyan else muted
+        )
     }
 
     private fun formatTime(time: Long): String {
@@ -126,14 +148,17 @@ class ChatActivity : Activity() {
         val titleBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+
         titleBox.addView(label(friendId, 17f, cyan, true))
         titleBox.addView(label("BLUETOOTH CHAT", 9f, muted))
+
         connectionStatus = label(
-    "BLUETOOTH: CHECKING",
-    10f,
-    muted
-)
-titleBox.addView(connectionStatus)
+            "BLUETOOTH: CHECKING",
+            10f,
+            muted
+        )
+
+        titleBox.addView(connectionStatus)
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
 
         val callButton = label(
@@ -285,6 +310,33 @@ titleBox.addView(connectionStatus)
             receiverRegistered = true
         }
 
+        if (!connectionReceiverRegistered) {
+            val connectionFilter = IntentFilter(
+                "com.raju.qovra.CONNECTION_STATUS"
+            )
+
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(
+                    connectionReceiver,
+                    connectionFilter,
+                    Context.RECEIVER_NOT_EXPORTED
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(
+                    connectionReceiver,
+                    connectionFilter
+                )
+            }
+
+            connectionReceiverRegistered = true
+        }
+
+        updateConnectionStatus(
+            NearbyConnectionManager.activeInstance
+                ?.isConnectionReady() == true
+        )
+
         renderMessages()
     }
 
@@ -295,6 +347,14 @@ titleBox.addView(connectionStatus)
             } catch (_: Exception) {
             }
             receiverRegistered = false
+        }
+
+        if (connectionReceiverRegistered) {
+            try {
+                unregisterReceiver(connectionReceiver)
+            } catch (_: Exception) {
+            }
+            connectionReceiverRegistered = false
         }
 
         super.onStop()
@@ -346,22 +406,22 @@ titleBox.addView(connectionStatus)
     }
 
     // START OUTGOING CALL
-    
-private fun startCall() {
 
-    if (!CallActivity.activeCallId.isNullOrBlank()) {
-        Toast.makeText(
-            this,
-            "A call is already active",
-            Toast.LENGTH_SHORT
-        ).show()
-        return
-    }
+    private fun startCall() {
 
-    val myId = getSharedPreferences(
-        "qovra_account",
-        Context.MODE_PRIVATE
-    ).getString("qovra_id", "").orEmpty()
+        if (!CallActivity.activeCallId.isNullOrBlank()) {
+            Toast.makeText(
+                this,
+                "A call is already active",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
+        val myId = getSharedPreferences(
+            "qovra_account",
+            Context.MODE_PRIVATE
+        ).getString("qovra_id", "").orEmpty()
 
         if (!myId.matches(Regex("^QV-[A-F0-9]{8}$"))) {
             Toast.makeText(
@@ -407,7 +467,7 @@ private fun startCall() {
             return
         }
 
-                try {
+        try {
             startActivity(
                 Intent(this, CallActivity::class.java).apply {
                     putExtra(CallActivity.EXTRA_FRIEND_ID, friendId)
@@ -425,7 +485,8 @@ private fun startCall() {
                 Toast.LENGTH_SHORT
             ).show()
         }
- } 
+    }
+
     private fun sendMessage() {
         val value = messageInput.text.toString().trim()
         if (value.isEmpty()) return
