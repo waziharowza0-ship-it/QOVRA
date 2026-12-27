@@ -1186,25 +1186,74 @@ class MainActivity : Activity() {
                     }
 
                     if (event == "request") {
-                        startActivity(
-                            Intent(
-                                this,
-                                CallActivity::class.java
-                            ).apply {
-                                putExtra(
-                                    CallActivity.EXTRA_FRIEND_ID,
-                                    from
-                                )
-                                putExtra(
-                                    CallActivity.EXTRA_CALL_ID,
-                                    callId
-                                )
-                                putExtra(
-                                    CallActivity.EXTRA_INCOMING,
-                                    true
-                                )
-                            }
-                        )
+
+    val currentCall = CallActivity.activeCallId
+
+    // Same call request received again
+    if (currentCall == callId) {
+        return@runOnUiThread
+    }
+
+    // Another call is already active
+    if (currentCall != null) {
+
+        val busyPacket = org.json.JSONObject().apply {
+            put("type", "call")
+            put("event", "reject")
+            put("from", myId)
+            put("to", from)
+            put("call_id", callId)
+            put("time", System.currentTimeMillis())
+        }
+
+        NearbyConnectionManager.activeInstance?.sendMessage(
+            busyPacket.toString().toByteArray(Charsets.UTF_8)
+        )
+
+        return@runOnUiThread
+    }
+
+    CallActivity.activeCallId = callId
+
+    try {
+        startActivity(
+            Intent(
+                this,
+                CallActivity::class.java
+            ).apply {
+                putExtra(
+                    CallActivity.EXTRA_FRIEND_ID,
+                    from
+                )
+                putExtra(
+                    CallActivity.EXTRA_CALL_ID,
+                    callId
+                )
+                putExtra(
+                    CallActivity.EXTRA_INCOMING,
+                    true
+                )
+            }
+        )
+    } catch (_: Exception) {
+        CallActivity.activeCallId = null
+    }
+
+} else {
+    sendBroadcast(
+        Intent(
+            CallActivity.ACTION_CALL_EVENT
+        ).apply {
+            setPackage(packageName)
+            putExtra("friend_id", from)
+            putExtra("call_id", callId)
+            putExtra(
+                CallActivity.EXTRA_EVENT,
+                event
+            )
+        }
+    )
+}
                     } else {
                         sendBroadcast(
                             Intent(
