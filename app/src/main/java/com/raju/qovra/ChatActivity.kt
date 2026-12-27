@@ -339,11 +339,22 @@ class ChatActivity : Activity() {
     }
 
     // START OUTGOING CALL
-    private fun startCall() {
-        val myId = getSharedPreferences(
-            "qovra_account",
-            Context.MODE_PRIVATE
-        ).getString("qovra_id", "").orEmpty()
+    
+private fun startCall() {
+
+    if (!CallActivity.activeCallId.isNullOrBlank()) {
+        Toast.makeText(
+            this,
+            "A call is already active",
+            Toast.LENGTH_SHORT
+        ).show()
+        return
+    }
+
+    val myId = getSharedPreferences(
+        "qovra_account",
+        Context.MODE_PRIVATE
+    ).getString("qovra_id", "").orEmpty()
 
         if (!myId.matches(Regex("^QV-[A-F0-9]{8}$"))) {
             Toast.makeText(
