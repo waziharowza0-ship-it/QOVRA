@@ -1198,15 +1198,20 @@ class MainActivity : Activity() {
                     val event = packet.optString("event", "")
                     val callId = packet.optString("call_id", "")
 
-                    if (callId.isBlank() ||
-                        callId.length > 100 ||
-                        event !in setOf(
-                            "request",
-                            "accept",
-                            "reject",
-                            "end"
-                        )
-                    ) {
+                    val validCallId = callId.matches(
+    Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+)
+
+if (!validCallId ||
+    event !in setOf(
+        "request",
+        "accept",
+        "reject",
+        "end"
+    )
+) {
+    return@runOnUiThread
+}
                         return@runOnUiThread
                     }
 			val packetTime = packet.optLong("time", 0L)
