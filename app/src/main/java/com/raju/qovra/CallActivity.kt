@@ -629,14 +629,15 @@ class CallActivity : Activity() {
             )
         } else {
             actionArea.addView(
+                            actionArea.addView(
                 button(
                     if (connected) "END CALL" else "CANCEL CALL",
                     red
-                                ) {
+                ) {
                     if (!connectionLost) {
                         sendSignal("end")
                         finishCall()
-					}
+                    }
                 },
                 LinearLayout.LayoutParams(-1, -2)
             )
