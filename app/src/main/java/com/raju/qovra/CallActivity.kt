@@ -602,7 +602,7 @@ class CallActivity : Activity() {
             }
 
             addButton(row, "ACCEPT", green) {
-                if (!incomingCallTimedOut && sendSignal("accept")) {
+                if (!connectionLost && !incomingCallTimedOut && sendSignal("accept")) {
                     mainHandler.removeCallbacks(
                         incomingCallTimeoutRunnable
                     )
@@ -618,7 +618,7 @@ class CallActivity : Activity() {
             }
 
             addButton(row, "REJECT", red) {
-    if (!incomingCallTimedOut) {
+    if (!connectionLost && !incomingCallTimedOut) {
         sendSignal("reject")
         finishCall()
     }
@@ -632,9 +632,11 @@ class CallActivity : Activity() {
                 button(
                     if (connected) "END CALL" else "CANCEL CALL",
                     red
-                ) {
-                    sendSignal("end")
-                    finishCall()
+                                ) {
+                    if (!connectionLost) {
+                        sendSignal("end")
+                        finishCall()
+					}
                 },
                 LinearLayout.LayoutParams(-1, -2)
             )
