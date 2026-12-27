@@ -499,10 +499,7 @@ class MainActivity : Activity() {
 
                     messagesCard.addView(
                         divider,
-                        LinearLayout.LayoutParams(
-                            -1,
-                            dp(1)
-                        )
+                        LinearLayout.LayoutParams(-1, dp(1))
                     )
                 }
             }
@@ -1140,50 +1137,107 @@ class MainActivity : Activity() {
 
                 val from = packet.optString("from", "")
                 val to = packet.optString("to", "")
-                val messageText = packet.optString("text", "").trim()
-                val time = packet.optLong(
-                    "time",
-                    System.currentTimeMillis()
-                )
-
+                val type = packet.optString("type", "message")
                 val idPattern = Regex("^QV-[A-F0-9]{8}$")
 
                 if (!from.matches(idPattern) ||
-                    !to.matches(idPattern) ||
-                    messageText.isEmpty() ||
-                    messageText.length > 2000
+                    !to.matches(idPattern)
                 ) {
                     return@runOnUiThread
                 }
 
-                val accountPrefs = getSharedPreferences(
+                val myId = getSharedPreferences(
                     "qovra_account",
                     Context.MODE_PRIVATE
-                )
-
-                val myId = accountPrefs.getString(
-                    "qovra_id",
-                    ""
-                ).orEmpty()
+                ).getString("qovra_id", "").orEmpty()
 
                 if (myId.isEmpty() || to != myId) {
                     return@runOnUiThread
                 }
 
-                val friendPrefs = getSharedPreferences(
+                val friends = getSharedPreferences(
                     "qovra_friends",
                     Context.MODE_PRIVATE
-                )
-
-                val friends = friendPrefs.getStringSet(
-                    "friend_ids",
-                    emptySet()
-                ) ?: emptySet()
+                ).getStringSet("friend_ids", emptySet())
+                    ?: emptySet()
 
                 if (!friends.contains(from)) {
                     updateNearbyStatus(
-                        "Message received from unknown QOVRA ID"
+                        "Received data from unknown QOVRA ID"
                     )
+                    return@runOnUiThread
+                }
+
+                // CALL SIGNALING
+                if (type == "call") {
+                    val event = packet.optString("event", "")
+                    val callId = packet.optString("call_id", "")
+
+                    if (callId.isBlank() ||
+                        callId.length > 100 ||
+                        event !in setOf(
+                            "request",
+                            "accept",
+                            "reject",
+                            "end"
+                        )
+                    ) {
+                        return@runOnUiThread
+                    }
+
+                    if (event == "request") {
+                        startActivity(
+                            Intent(
+                                this,
+                                CallActivity::class.java
+                            ).apply {
+                                putExtra(
+                                    CallActivity.EXTRA_FRIEND_ID,
+                                    from
+                                )
+                                putExtra(
+                                    CallActivity.EXTRA_CALL_ID,
+                                    callId
+                                )
+                                putExtra(
+                                    CallActivity.EXTRA_INCOMING,
+                                    true
+                                )
+                            }
+                        )
+                    } else {
+                        sendBroadcast(
+                            Intent(
+                                CallActivity.ACTION_CALL_EVENT
+                            ).apply {
+                                setPackage(packageName)
+                                putExtra("friend_id", from)
+                                putExtra("call_id", callId)
+                                putExtra(
+                                    CallActivity.EXTRA_EVENT,
+                                    event
+                                )
+                            }
+                        )
+                    }
+
+                    return@runOnUiThread
+                }
+
+                // NORMAL CHAT MESSAGE
+                val messageText = packet.optString(
+                    "text",
+                    ""
+                ).trim()
+
+                val time = packet.optLong(
+                    "time",
+                    System.currentTimeMillis()
+                )
+
+                if (messageText.isEmpty() ||
+                    messageText.length > 2000
+                ) {
                     return@runOnUiThread
                 }
 
@@ -1210,16 +1264,22 @@ class MainActivity : Activity() {
                     .apply()
 
                 sendBroadcast(
-                    Intent("com.raju.qovra.MESSAGE_RECEIVED").apply {
+                    Intent(
+                        "com.raju.qovra.MESSAGE_RECEIVED"
+                    ).apply {
                         setPackage(packageName)
                         putExtra("friend_id", from)
                     }
                 )
 
-                updateNearbyStatus("New message received from $from")
+                updateNearbyStatus(
+                    "New message received from $from"
+                )
 
             } catch (_: Exception) {
-                updateNearbyStatus("Could not read incoming message")
+                updateNearbyStatus(
+                    "Could not read incoming data"
+                )
             }
         }
     }
