@@ -166,22 +166,31 @@ class MainActivity : Activity() {
                     runOnUiThread {
                         updateNearbyStatus("Connected: QOVRA device")
                         renderDevices()
+
+                        sendBroadcast(
+                            Intent("com.raju.qovra.CONNECTION_STATUS").apply {
+                                setPackage(packageName)
+                                putExtra("connected", true)
+                            }
+                        )
                     }
                 }
 
-                // CONNECTION LOST DURING ACTIVE CALL
                 override fun onDeviceDisconnected(device: BluetoothDevice) {
                     runOnUiThread {
                         updateNearbyStatus("Device disconnected")
+
+                        sendBroadcast(
+                            Intent("com.raju.qovra.CONNECTION_STATUS").apply {
+                                setPackage(packageName)
+                                putExtra("connected", false)
+                            }
+                        )
 
                         val disconnectedCallId =
                             CallActivity.activeCallId
 
                         if (!disconnectedCallId.isNullOrBlank()) {
-
-                            // Save the call ID before broadcasting.
-                            // CallActivity can read this after returning
-                            // from background.
                             CallActivity.connectionLostCallId =
                                 disconnectedCallId
 
@@ -1199,39 +1208,38 @@ class MainActivity : Activity() {
                     val callId = packet.optString("call_id", "")
 
                     val validCallId = callId.matches(
-    Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-)
+                        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+                    )
 
-if (!validCallId ||
-    event !in setOf(
-        "request",
-        "accept",
-        "reject",
-        "end"
-    )
-) {
-    return@runOnUiThread
-}
+                    if (!validCallId ||
+                        event !in setOf(
+                            "request",
+                            "accept",
+                            "reject",
+                            "end"
+                        )
+                    ) {
+                        return@runOnUiThread
+                    }
 
-			val packetTime = packet.optLong("time", 0L)
-			val currentTime = System.currentTimeMillis()
+                    val packetTime = packet.optLong("time", 0L)
+                    val currentTime = System.currentTimeMillis()
 
-					if (packetTime <= 0L ||
-    				packetTime > currentTime + 30_000L ||
-    				currentTime - packetTime > 60_000L
-					) {
-  					return@runOnUiThread
-				}
+                    if (packetTime <= 0L ||
+                        packetTime > currentTime + 30_000L ||
+                        currentTime - packetTime > 60_000L
+                    ) {
+                        return@runOnUiThread
+                    }
+
                     if (event == "request") {
 
                         val currentCall = CallActivity.activeCallId
 
-                        // Ignore duplicate request
                         if (currentCall == callId) {
                             return@runOnUiThread
                         }
 
-                        // Reject another call while busy
                         if (!currentCall.isNullOrBlank()) {
                             val busyPacket = org.json.JSONObject().apply {
                                 put("type", "call")
@@ -1272,10 +1280,10 @@ if (!validCallId ||
                                 }
                             )
                         } catch (_: Exception) {
-    if (CallActivity.activeCallId == callId) {
-        CallActivity.activeCallId = null
-    }
-}
+                            if (CallActivity.activeCallId == callId) {
+                                CallActivity.activeCallId = null
+                            }
+                        }
 
                     } else {
                         sendBroadcast(
