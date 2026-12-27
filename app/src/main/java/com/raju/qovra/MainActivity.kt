@@ -169,9 +169,19 @@ class MainActivity : Activity() {
                     }
                 }
 
-                override fun onDeviceDisconnected(device: BluetoothDevice) {
+                                override fun onDeviceDisconnected(device: BluetoothDevice) {
                     runOnUiThread {
                         updateNearbyStatus("Device disconnected")
+
+                        if (CallActivity.activeCallId != null) {
+                            sendBroadcast(
+                                Intent(
+                                    CallActivity.ACTION_CONNECTION_LOST
+                                ).apply {
+                                    setPackage(packageName)
+                                }
+                            )
+                        }
                     }
                 }
 
