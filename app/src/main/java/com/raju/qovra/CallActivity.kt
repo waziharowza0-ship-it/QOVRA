@@ -130,8 +130,14 @@ class CallActivity : Activity() {
             context: Context?,
             intent: Intent?
         ) {
-            if (intent?.action == ACTION_CONNECTION_LOST) {
-                if (activeCallId != callId || finishedCall) return
+                        if (intent?.action == ACTION_CONNECTION_LOST) {
+                val lostCallId =
+                    intent.getStringExtra(EXTRA_CALL_ID).orEmpty()
+
+                if (lostCallId != callId ||
+                    activeCallId != callId ||
+                    finishedCall
+                ) return
 
                 runOnUiThread {
                     handleConnectionLost()
