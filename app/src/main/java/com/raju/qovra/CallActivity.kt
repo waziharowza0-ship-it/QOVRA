@@ -642,7 +642,14 @@ class CallActivity : Activity() {
             )
         }
     }
-
+        if (
+            finishedCall ||
+            connectionLost ||
+            activeCallId != callId ||
+            event !in setOf("accept", "reject", "end")
+        ) {
+            return false
+        }
     private fun sendSignal(event: String): Boolean {
         val myId = getSharedPreferences(
             "qovra_account",
