@@ -642,7 +642,9 @@ class CallActivity : Activity() {
             )
         }
     }
-        if (
+        
+    private fun sendSignal(event: String): Boolean {
+		        if (
             finishedCall ||
             connectionLost ||
             activeCallId != callId ||
@@ -650,7 +652,6 @@ class CallActivity : Activity() {
         ) {
             return false
         }
-    private fun sendSignal(event: String): Boolean {
         val myId = getSharedPreferences(
             "qovra_account",
             Context.MODE_PRIVATE
