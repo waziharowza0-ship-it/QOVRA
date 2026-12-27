@@ -332,12 +332,14 @@ class CallActivity : Activity() {
             intent.getBooleanExtra(EXTRA_INCOMING, false)
 
         if (!friendId.matches(
-                Regex("^QV-[A-F0-9]{8}$")
-            ) || callId.isBlank() || callId.length > 100
-        ) {
-            finish()
-            return
-        }
+        Regex("^QV-[A-F0-9]{8}$")
+    ) || !callId.matches(
+        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+    )
+) {
+    finish()
+    return
+}
 
                 val currentCall = activeCallId
 
