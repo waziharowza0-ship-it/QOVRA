@@ -335,6 +335,15 @@ class CallActivity : Activity() {
             return
         }
 
+                val currentCall = activeCallId
+
+        if (!currentCall.isNullOrBlank() &&
+            currentCall != callId
+        ) {
+            finish()
+            return
+        }
+
         activeCallId = callId
 
         window.statusBarColor = bg
