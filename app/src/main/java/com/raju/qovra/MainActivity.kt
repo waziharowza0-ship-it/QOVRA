@@ -169,16 +169,31 @@ class MainActivity : Activity() {
                     }
                 }
 
-                                override fun onDeviceDisconnected(device: BluetoothDevice) {
+                // CONNECTION LOST DURING ACTIVE CALL
+                override fun onDeviceDisconnected(device: BluetoothDevice) {
                     runOnUiThread {
                         updateNearbyStatus("Device disconnected")
 
-                        if (CallActivity.activeCallId != null) {
+                        val disconnectedCallId =
+                            CallActivity.activeCallId
+
+                        if (!disconnectedCallId.isNullOrBlank()) {
+
+                            // Save the call ID before broadcasting.
+                            // CallActivity can read this after returning
+                            // from background.
+                            CallActivity.connectionLostCallId =
+                                disconnectedCallId
+
                             sendBroadcast(
                                 Intent(
                                     CallActivity.ACTION_CONNECTION_LOST
                                 ).apply {
                                     setPackage(packageName)
+                                    putExtra(
+                                        CallActivity.EXTRA_CALL_ID,
+                                        disconnectedCallId
+                                    )
                                 }
                             )
                         }
@@ -1195,7 +1210,6 @@ class MainActivity : Activity() {
                         return@runOnUiThread
                     }
 
-                    
                     if (event == "request") {
 
                         val currentCall = CallActivity.activeCallId
@@ -1264,7 +1278,7 @@ class MainActivity : Activity() {
                             }
                         )
                     }
-                    
+
                     return@runOnUiThread
                 }
 
