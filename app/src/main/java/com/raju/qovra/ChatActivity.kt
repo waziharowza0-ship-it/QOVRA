@@ -418,7 +418,7 @@ private fun startCall() {
                 Toast.LENGTH_SHORT
             ).show()
         }
-
+ } 
     private fun sendMessage() {
         val value = messageInput.text.toString().trim()
         if (value.isEmpty()) return
