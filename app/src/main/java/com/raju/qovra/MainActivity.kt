@@ -269,7 +269,7 @@ class MainActivity : Activity() {
 
         welcome.addView(
             text(
-                "Message people nearby without internet or connect with friends around the world.",
+                "Message nearby QOVRA friends using direct Bluetooth connections."
                 13f,
                 muted
             ).apply {
@@ -301,8 +301,8 @@ class MainActivity : Activity() {
 
         addMessage(
             content,
-            "◎  Global Messaging",
-            "Stay connected with friends in other cities."
+            "◎  Internet Messaging",
+            "Internet-based messaging is planned for a future update."
         )
 
         content.addView(
