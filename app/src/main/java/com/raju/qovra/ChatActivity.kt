@@ -129,7 +129,6 @@ class ChatActivity : Activity() {
         titleBox.addView(label("BLUETOOTH CHAT", 9f, muted))
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
 
-        // CALL BUTTON
         val callButton = label(
             "CALL",
             10f,
@@ -357,6 +356,10 @@ class ChatActivity : Activity() {
 
         val callId = UUID.randomUUID().toString()
 
+        // Register the call before sending the request.
+        CallActivity.activeCallId = callId
+        CallActivity.connectionLostCallId = null
+
         val packet = JSONObject().apply {
             put("type", "call")
             put("event", "request")
@@ -371,6 +374,13 @@ class ChatActivity : Activity() {
             ?: false
 
         if (!sent) {
+            if (CallActivity.activeCallId == callId) {
+                CallActivity.activeCallId = null
+            }
+            if (CallActivity.connectionLostCallId == callId) {
+                CallActivity.connectionLostCallId = null
+            }
+
             Toast.makeText(
                 this,
                 "Bluetooth connection is not ready",
