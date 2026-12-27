@@ -136,8 +136,8 @@ class CallActivity : Activity() {
         parent: LinearLayout,
         title: String,
         color: Int,
-        action: () -> Unit,
-        weight: Float = 1f
+        weight: Float = 1f,
+        action: () -> Unit
     ) {
         parent.addView(
             button(title, color, action),
