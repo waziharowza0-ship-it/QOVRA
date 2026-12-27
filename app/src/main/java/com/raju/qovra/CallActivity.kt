@@ -31,8 +31,11 @@ class CallActivity : Activity() {
     }
 
     private val bg = Color.rgb(7, 10, 25)
+    private val card = Color.rgb(18, 24, 48)
     private val cyan = Color.rgb(0, 220, 255)
     private val purple = Color.rgb(170, 100, 255)
+    private val green = Color.rgb(25, 155, 95)
+    private val red = Color.rgb(185, 50, 70)
     private val white = Color.WHITE
     private val muted = Color.rgb(150, 165, 190)
 
@@ -91,11 +94,13 @@ class CallActivity : Activity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private fun rounded(color: Int, radius: Int) =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radius).toFloat()
-        }
+    private fun rounded(
+        color: Int,
+        radius: Int
+    ) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
 
     private fun label(
         value: String,
@@ -107,19 +112,39 @@ class CallActivity : Activity() {
         textSize = size
         setTextColor(color)
         gravity = Gravity.CENTER
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+
+        if (bold) {
+            typeface = Typeface.DEFAULT_BOLD
+        }
     }
 
     private fun button(
         value: String,
         color: Int,
         action: () -> Unit
-    ) = label(value, 15f, white, true).apply {
+    ) = label(value, 14f, white, true).apply {
         background = rounded(color, 16)
-        setPadding(dp(20), dp(16), dp(20), dp(16))
+        setPadding(dp(12), dp(17), dp(12), dp(17))
         isClickable = true
         isFocusable = true
-        setOnClickListener { action() }
+        setOnClickListener {
+            if (!finishedCall) action()
+        }
+    }
+
+    private fun addButton(
+        parent: LinearLayout,
+        title: String,
+        color: Int,
+        action: () -> Unit,
+        weight: Float = 1f
+    ) {
+        parent.addView(
+            button(title, color, action),
+            LinearLayout.LayoutParams(0, -2, weight).apply {
+                setMargins(dp(5), 0, dp(5), 0)
+            }
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -142,46 +167,93 @@ class CallActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(25), dp(25), dp(25), dp(25))
+            setPadding(dp(22), dp(20), dp(22), dp(20))
             setBackgroundColor(bg)
         }
 
-        root.addView(label("QOVRA", 30f, cyan, true))
+        root.addView(
+            label("QOVRA", 32f, cyan, true)
+        )
 
         root.addView(
-            label("VOICE CALL", 12f, muted, true).apply {
-                setPadding(0, dp(8), 0, dp(55))
+            label(
+                if (incoming) "INCOMING CALL" else "VOICE CALL",
+                12f,
+                muted,
+                true
+            ).apply {
+                setPadding(0, dp(8), 0, dp(35))
+            }
+        )
+
+        val avatar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(card)
+                setStroke(dp(2), purple)
+            }
+            setPadding(dp(30), dp(30), dp(30), dp(30))
+        }
+
+        avatar.addView(
+            label("◉", 58f, purple, true)
+        )
+
+        root.addView(
+            avatar,
+            LinearLayout.LayoutParams(dp(145), dp(145)).apply {
+                gravity = Gravity.CENTER
             }
         )
 
         root.addView(
-            label("◉", 76f, purple, true).apply {
-                background = rounded(Color.rgb(18, 24, 48), 100)
-                setPadding(dp(30), dp(25), dp(30), dp(25))
-            }
-        )
-
-        root.addView(
-            label(friendId, 21f, white, true).apply {
+            label(friendId, 22f, white, true).apply {
                 setPadding(0, dp(25), 0, dp(8))
             }
         )
 
-        statusText = label(
-            if (incoming) "Incoming call request" else "Calling...",
-            14f,
-            muted
+        root.addView(
+            label("QOVRA FRIEND", 11f, cyan, true).apply {
+                setPadding(0, 0, 0, dp(18))
+            }
         )
 
-        root.addView(statusText)
+        val statusCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = rounded(card, 16)
+            setPadding(dp(18), dp(15), dp(18), dp(15))
+        }
 
-        root.addView(
+        statusText = label(
+            if (incoming) "Incoming call request" else "Calling...",
+            15f,
+            white,
+            true
+        )
+
+        statusCard.addView(statusText)
+
+        statusCard.addView(
             label(
-                "Call signaling only. Voice audio is not available yet.",
+                if (incoming) {
+                    "Someone is trying to reach you"
+                } else {
+                    "Waiting for the other person..."
+                },
                 11f,
                 muted
             ).apply {
-                setPadding(dp(5), dp(20), dp(5), dp(30))
+                setPadding(0, dp(7), 0, 0)
+            }
+        )
+
+        root.addView(
+            statusCard,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(25)
             }
         )
 
@@ -195,7 +267,27 @@ class CallActivity : Activity() {
             LinearLayout.LayoutParams(-1, -2)
         )
 
+        root.addView(
+            label(
+                "CALL SIGNALING ONLY",
+                10f,
+                cyan,
+                true
+            ).apply {
+                setPadding(0, dp(28), 0, dp(7))
+            }
+        )
+
+        root.addView(
+            label(
+                "Live voice audio is not available yet.",
+                11f,
+                muted
+            )
+        )
+
         setContentView(root)
+
         renderActions()
 
         if (!incoming) {
@@ -246,7 +338,9 @@ class CallActivity : Activity() {
         when (event) {
             "accept" -> {
                 if (!incoming && !connected) {
-                    mainHandler.removeCallbacks(callTimeoutRunnable)
+                    mainHandler.removeCallbacks(
+                        callTimeoutRunnable
+                    )
 
                     connected = true
                     statusText.text = "Call accepted"
@@ -284,32 +378,43 @@ class CallActivity : Activity() {
         actionArea.removeAllViews()
 
         if (incoming) {
-            actionArea.addView(
-                button("ACCEPT CALL", Color.rgb(20, 130, 75)) {
-                    if (sendSignal("accept")) {
-                        incoming = false
-                        connected = true
-                        statusText.text = "Call connected"
-                        renderActions()
-                    }
-                },
-                LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = dp(12)
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+
+            addButton(
+                row,
+                "ACCEPT",
+                green
+            ) {
+                if (sendSignal("accept")) {
+                    incoming = false
+                    connected = true
+                    statusText.text = "Call connected"
+                    renderActions()
                 }
-            )
+            }
+
+            addButton(
+                row,
+                "REJECT",
+                red
+            ) {
+                sendSignal("reject")
+                finishCall()
+            }
 
             actionArea.addView(
-                button("REJECT CALL", Color.rgb(170, 45, 65)) {
-                    sendSignal("reject")
-                    finishCall()
-                },
+                row,
                 LinearLayout.LayoutParams(-1, -2)
             )
+
         } else {
             actionArea.addView(
                 button(
                     if (connected) "END CALL" else "CANCEL CALL",
-                    Color.rgb(170, 45, 65)
+                    red
                 ) {
                     sendSignal("end")
                     finishCall()
