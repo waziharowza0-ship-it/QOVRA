@@ -614,7 +614,7 @@ class MainActivity : Activity() {
         addMessage(
             content,
             "03  Communicate",
-            "Messaging and calling will be added in the connection stage."
+            "Chat messages and call requests work over Bluetooth. Live voice audio is not available yet."
         )
     }
 
