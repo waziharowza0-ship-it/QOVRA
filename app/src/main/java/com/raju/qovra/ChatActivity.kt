@@ -400,14 +400,24 @@ private fun startCall() {
             return
         }
 
-        startActivity(
-            Intent(this, CallActivity::class.java).apply {
-                putExtra(CallActivity.EXTRA_FRIEND_ID, friendId)
-                putExtra(CallActivity.EXTRA_CALL_ID, callId)
-                putExtra(CallActivity.EXTRA_INCOMING, false)
+                try {
+            startActivity(
+                Intent(this, CallActivity::class.java).apply {
+                    putExtra(CallActivity.EXTRA_FRIEND_ID, friendId)
+                    putExtra(CallActivity.EXTRA_CALL_ID, callId)
+                    putExtra(CallActivity.EXTRA_INCOMING, false)
+                }
+            )
+        } catch (_: Exception) {
+            if (CallActivity.activeCallId == callId) {
+                CallActivity.activeCallId = null
             }
-        )
-    }
+            Toast.makeText(
+                this,
+                "Unable to open call screen",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
 
     private fun sendMessage() {
         val value = messageInput.text.toString().trim()
