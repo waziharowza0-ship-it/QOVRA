@@ -74,7 +74,8 @@ class NearbyConnectionManager(
 
     private var clientCharacteristic: BluetoothGattCharacteristic? = null
     private var connectedServerDevice: BluetoothDevice? = null
-    private var serverSubscribedDevice: BluetoothDevice? = null
+    @Volatile
+	private var serverSubscribedDevice: BluetoothDevice? = null
 
     @Volatile
     private var clientReady = false
