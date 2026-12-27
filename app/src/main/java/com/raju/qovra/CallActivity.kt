@@ -63,6 +63,7 @@ class CallActivity : Activity() {
     private var finishedCall = false
     private var receiverRegistered = false
 	private var callTimedOut = false
+	private var incomingCallTimedOut = false
     private var incomingRingtone: Ringtone? = null
     private var callVibrator: Vibrator? = null
     private var alertActive = false
@@ -89,6 +90,7 @@ class CallActivity : Activity() {
 
     private val incomingCallTimeoutRunnable = Runnable {
         if (incoming && !connected && !finishedCall) {
+			incomingCallTimedOut = true
             statusText.text = "Missed call"
             stopIncomingAlert()
             sendSignal("end")
@@ -545,7 +547,7 @@ class CallActivity : Activity() {
     }
 
     private fun handleRemoteEvent(event: String) {
-        if (finishedCall) return
+        if (finishedCall || callTimedOut || incomingCallTimedOut) return
 
         when (event) {
             "accept" -> {
@@ -597,7 +599,7 @@ class CallActivity : Activity() {
             }
 
             addButton(row, "ACCEPT", green) {
-                if (sendSignal("accept")) {
+                if (!incomingCallTimedOut && sendSignal("accept")) {
                     mainHandler.removeCallbacks(
                         incomingCallTimeoutRunnable
                     )
@@ -613,10 +615,11 @@ class CallActivity : Activity() {
             }
 
             addButton(row, "REJECT", red) {
-                sendSignal("reject")
-                finishCall()
-            }
-
+    if (!incomingCallTimedOut) {
+        sendSignal("reject")
+        finishCall()
+    }
+			}
             actionArea.addView(
                 row,
                 LinearLayout.LayoutParams(-1, -2)
