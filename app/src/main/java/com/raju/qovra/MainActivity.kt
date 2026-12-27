@@ -1209,7 +1209,15 @@ class MainActivity : Activity() {
                     ) {
                         return@runOnUiThread
                     }
+			val packetTime = packet.optLong("time", 0L)
+			val currentTime = System.currentTimeMillis()
 
+					if (packetTime <= 0L ||
+    				packetTime > currentTime + 30_000L ||
+    				currentTime - packetTime > 60_000L
+					) {
+  					return@runOnUiThread
+				}
                     if (event == "request") {
 
                         val currentCall = CallActivity.activeCallId
