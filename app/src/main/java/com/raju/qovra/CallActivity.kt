@@ -33,9 +33,12 @@ class CallActivity : Activity() {
         const val EXTRA_CALL_ID = "call_id"
         const val EXTRA_INCOMING = "incoming"
         const val ACTION_CALL_EVENT = "com.raju.qovra.CALL_EVENT"
+        const val ACTION_CONNECTION_LOST =
+            "com.raju.qovra.CONNECTION_LOST"
         const val EXTRA_EVENT = "event"
+
         @Volatile
-var activeCallId: String? = null
+        var activeCallId: String? = null
     }
 
     private val bg = Color.rgb(7, 10, 25)
@@ -105,6 +108,40 @@ var activeCallId: String? = null
             context: Context?,
             intent: Intent?
         ) {
+            if (intent?.action == ACTION_CONNECTION_LOST) {
+                if (activeCallId != callId || finishedCall) {
+                    return
+                }
+
+                runOnUiThread {
+                    if (finishedCall) return@runOnUiThread
+
+                    statusText.text = "Connection lost"
+
+                    mainHandler.removeCallbacks(
+                        callTimeoutRunnable
+                    )
+
+                    mainHandler.removeCallbacks(
+                        incomingCallTimeoutRunnable
+                    )
+
+                    stopIncomingAlert()
+
+                    Toast.makeText(
+                        this@CallActivity,
+                        "Bluetooth connection lost",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    mainHandler.postDelayed({
+                        finishCall()
+                    }, 1000L)
+                }
+
+                return
+            }
+
             if (intent?.action != ACTION_CALL_EVENT) return
 
             val eventFriend =
@@ -161,12 +198,14 @@ var activeCallId: String? = null
         action: () -> Unit
     ) = label(value, 14f, white, true).apply {
         background = rounded(color, 16)
+
         setPadding(
             dp(12),
             dp(17),
             dp(12),
             dp(17)
         )
+
         isClickable = true
         isFocusable = true
 
@@ -300,10 +339,9 @@ var activeCallId: String? = null
         incoming =
             intent.getBooleanExtra(EXTRA_INCOMING, false)
 
-        
         if (!friendId.matches(
                 Regex("^QV-[A-F0-9]{8}$")
-            ) || callId.isBlank()
+            ) || callId.isBlank() || callId.length > 100
         ) {
             finish()
             return
@@ -317,12 +355,14 @@ var activeCallId: String? = null
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+
             setPadding(
                 dp(22),
                 dp(20),
                 dp(22),
                 dp(20)
             )
+
             setBackgroundColor(bg)
         }
 
@@ -539,7 +579,10 @@ var activeCallId: String? = null
         super.onStart()
 
         if (!receiverRegistered) {
-            val filter = IntentFilter(ACTION_CALL_EVENT)
+            val filter = IntentFilter().apply {
+                addAction(ACTION_CALL_EVENT)
+                addAction(ACTION_CONNECTION_LOST)
+            }
 
             if (Build.VERSION.SDK_INT >= 33) {
                 registerReceiver(
@@ -754,12 +797,13 @@ var activeCallId: String? = null
             callTimeoutRunnable
         )
 
-        if (activeCallId == callId) {
-    activeCallId = null
-}
         mainHandler.removeCallbacks(
             incomingCallTimeoutRunnable
         )
+
+        if (activeCallId == callId) {
+            activeCallId = null
+        }
 
         stopIncomingAlert()
 
