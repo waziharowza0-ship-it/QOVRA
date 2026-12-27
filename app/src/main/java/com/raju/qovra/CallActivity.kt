@@ -629,7 +629,6 @@ class CallActivity : Activity() {
             )
         } else {
             actionArea.addView(
-                            actionArea.addView(
                 button(
                     if (connected) "END CALL" else "CANCEL CALL",
                     red
