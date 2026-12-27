@@ -39,6 +39,7 @@ class ChatActivity : Activity() {
     private lateinit var messageScroll: ScrollView
     private lateinit var messageInput: EditText
     private lateinit var searchInput: EditText
+    private lateinit var connectionStatus: TextView
 
     private var receiverRegistered = false
 
@@ -127,6 +128,12 @@ class ChatActivity : Activity() {
         }
         titleBox.addView(label(friendId, 17f, cyan, true))
         titleBox.addView(label("BLUETOOTH CHAT", 9f, muted))
+        connectionStatus = label(
+    "BLUETOOTH: CHECKING",
+    10f,
+    muted
+)
+titleBox.addView(connectionStatus)
         header.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
 
         val callButton = label(
