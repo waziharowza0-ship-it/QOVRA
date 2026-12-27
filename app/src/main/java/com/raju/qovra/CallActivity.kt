@@ -64,6 +64,7 @@ class CallActivity : Activity() {
     private var receiverRegistered = false
 	private var callTimedOut = false
 	private var incomingCallTimedOut = false
+	private var connectionLost = false
     private var incomingRingtone: Ringtone? = null
     private var callVibrator: Vibrator? = null
     private var alertActive = false
@@ -109,7 +110,7 @@ class CallActivity : Activity() {
 
     private fun handleConnectionLost() {
         if (finishedCall || activeCallId != callId) return
-
+		connectionLost = true
         statusText.text = "Connection lost"
 
         mainHandler.removeCallbacks(callTimeoutRunnable)
@@ -547,7 +548,7 @@ class CallActivity : Activity() {
     }
 
     private fun handleRemoteEvent(event: String) {
-        if (finishedCall || callTimedOut || incomingCallTimedOut) return
+        if (finishedCall || callTimedOut || incomingCallTimedOut || connectionLost) return
 
         when (event) {
             "accept" -> {
