@@ -62,7 +62,7 @@ class CallActivity : Activity() {
     private var connected = false
     private var finishedCall = false
     private var receiverRegistered = false
-
+	private var callTimedOut = false
     private var incomingRingtone: Ringtone? = null
     private var callVibrator: Vibrator? = null
     private var alertActive = false
@@ -71,6 +71,7 @@ class CallActivity : Activity() {
 
     private val callTimeoutRunnable = Runnable {
         if (!incoming && !connected && !finishedCall) {
+            callTimedOut = true
             statusText.text = "No answer"
             sendSignal("end")
 
@@ -548,7 +549,7 @@ class CallActivity : Activity() {
 
         when (event) {
             "accept" -> {
-                if (!incoming && !connected) {
+                if (!incoming && !connected && !callTimedOut) {
                     mainHandler.removeCallbacks(
                         callTimeoutRunnable
                     )
