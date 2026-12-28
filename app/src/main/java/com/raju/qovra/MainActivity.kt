@@ -159,8 +159,17 @@ class MainActivity : Activity() {
             object : NearbyConnectionManager.Listener {
 
                 override fun onStatusChanged(status: String) {
-                    updateNearbyStatus(status)
-                }
+    updateNearbyStatus(status)
+
+    val ready = connectionManager.isConnectionReady()
+
+    sendBroadcast(
+        Intent("com.raju.qovra.CONNECTION_STATUS").apply {
+            setPackage(packageName)
+            putExtra("connected", ready)
+        }
+    )
+}
 
                 override fun onDeviceConnected(device: BluetoothDevice) {
                     runOnUiThread {
