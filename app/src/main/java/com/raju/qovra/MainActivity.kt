@@ -161,7 +161,7 @@ class MainActivity : Activity() {
                 override fun onStatusChanged(status: String) {
     updateNearbyStatus(status)
 
-    val ready = connectionManager.isConnectionReady()
+    val ready = connectionManager?.isConnectionReady() == true
 
     sendBroadcast(
         Intent("com.raju.qovra.CONNECTION_STATUS").apply {
