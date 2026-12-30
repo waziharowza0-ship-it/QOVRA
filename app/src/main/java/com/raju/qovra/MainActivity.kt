@@ -652,6 +652,90 @@ private fun showHome() {
     }
 
     content.addView(friendCard)
+    
+    // RECENT CONVERSATIONS
+
+    content.addView(section("RECENT CHATS"))
+
+    val recentCard = makeCard()
+
+    val messagePrefs = getSharedPreferences(
+        "qovra_local_messages",
+        Context.MODE_PRIVATE
+    )
+
+    val recentChats = friends.mapNotNull { friendId ->
+        try {
+            val raw = messagePrefs.getString(
+                "chat_$friendId",
+                "[]"
+            ) ?: "[]"
+
+            val array = org.json.JSONArray(raw)
+
+            if (array.length() == 0) {
+                null
+            } else {
+                val last = array.optJSONObject(array.length() - 1)
+                    ?: return@mapNotNull null
+
+                Triple(
+                    friendId,
+                    last.optString("text", "Message"),
+                    last.optLong("time", 0L)
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }.sortedByDescending { it.third }.take(5)
+
+    if (recentChats.isEmpty()) {
+        recentCard.addView(
+            text(
+                "Your recent conversations will appear here.",
+                13f,
+                muted
+            )
+        )
+    } else {
+        recentChats.forEach { chat ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    startActivity(
+                        Intent(this@MainActivity, ChatActivity::class.java).apply {
+                            putExtra("friend_id", chat.first)
+                        }
+                    )
+                }
+            }
+
+            row.addView(
+                text(chat.first, 14f, cyanColor, true)
+            )
+
+            row.addView(
+                text(
+                    chat.second,
+                    12f,
+                    muted
+                ).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(4), 0, 0)
+                }
+            )
+
+            recentCard.addView(row)
+        }
+    }
+
+    content.addView(recentCard)
+
 
     // FOOTER
 
