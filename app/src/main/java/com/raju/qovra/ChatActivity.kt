@@ -68,7 +68,9 @@ class ChatActivity : Activity() {
     private data class LocalMessage(
         val mine: Boolean,
         val text: String,
-        val time: Long
+        val time: Long,
+        val id: String = "",
+        val status: String = ""
     )
 
     private fun dp(value: Int): Int =
@@ -379,7 +381,9 @@ class ChatActivity : Activity() {
                     LocalMessage(
                         mine = item.optBoolean("mine", false),
                         text = text,
-                        time = item.optLong("time", 0L)
+                        time = item.optLong("time", 0L),
+                        id = item.optString("id", ""),
+                        status = item.optString("status", "")
                     )
                 )
             }
@@ -397,6 +401,8 @@ class ChatActivity : Activity() {
             item.put("mine", message.mine)
             item.put("text", message.text)
             item.put("time", message.time)
+            item.put("id", message.id)
+            item.put("status", message.status)
             array.put(item)
         }
 
@@ -434,7 +440,6 @@ class ChatActivity : Activity() {
 
         val callId = UUID.randomUUID().toString()
 
-        // Register the call before sending the request.
         CallActivity.activeCallId = callId
         CallActivity.connectionLostCallId = null
 
@@ -510,11 +515,16 @@ class ChatActivity : Activity() {
             return
         }
 
+        val messageId = UUID.randomUUID().toString()
+        val messageTime = System.currentTimeMillis()
+
         val packet = JSONObject().apply {
+            put("type", "message")
             put("from", myId)
             put("to", friendId)
             put("text", value)
-            put("time", System.currentTimeMillis())
+            put("message_id", messageId)
+            put("time", messageTime)
         }
 
         val bytes = packet.toString().toByteArray(Charsets.UTF_8)
@@ -536,7 +546,9 @@ class ChatActivity : Activity() {
             LocalMessage(
                 mine = true,
                 text = value,
-                time = System.currentTimeMillis()
+                time = messageTime,
+                id = messageId,
+                status = "SENDING"
             )
         )
 
@@ -678,6 +690,21 @@ class ChatActivity : Activity() {
                     ).apply {
                         gravity = Gravity.END
                         setPadding(0, dp(5), 0, 0)
+                    }
+                )
+            }
+
+            if (message.mine && message.id.isNotBlank()) {
+                val delivered = message.status == "DELIVERED"
+
+                bubbleContent.addView(
+                    label(
+                        if (delivered) "✓✓ DELIVERED" else "… SENDING",
+                        9f,
+                        if (delivered) cyan else muted
+                    ).apply {
+                        gravity = Gravity.END
+                        setPadding(0, dp(3), 0, 0)
                     }
                 )
             }
