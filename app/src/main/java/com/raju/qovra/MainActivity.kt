@@ -277,62 +277,396 @@ class MainActivity : Activity() {
         content.addView(header)
     }
 
-    private fun showHome() {
-        showHeader("Connect Beyond Boundaries")
+    
+private fun showHome() {
+    val account = getSharedPreferences(
+        "qovra_account",
+        Context.MODE_PRIVATE
+    )
 
-        content.addView(section("WELCOME"))
+    val name = account.getString("display_name", "QOVRA User")
+        ?: "QOVRA User"
 
-        val welcome = makeCard()
+    val myId = account.getString("qovra_id", "")
+        ?: ""
 
-        welcome.addView(
-            text("Stay connected with QOVRA", 20f, white, true)
+    val connected = NearbyConnectionManager.activeInstance
+        ?.isConnectionReady() == true
+
+    val friends = getSharedPreferences(
+        "qovra_friends",
+        Context.MODE_PRIVATE
+    ).getStringSet("friend_ids", emptySet())
+        ?.toList()?.sorted() ?: emptyList()
+
+    val cyanColor = Color.rgb(0, 220, 255)
+    val greenColor = Color.rgb(0, 235, 115)
+    val darkBlue = Color.rgb(8, 16, 48)
+
+    fun gradient(colors: IntArray): GradientDrawable {
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            colors
+        ).apply {
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), Color.rgb(65, 95, 180))
+        }
+    }
+
+    val header = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(5), 0, dp(18))
+    }
+
+    val avatar = TextView(this).apply {
+        text = name.take(1).uppercase()
+        textSize = 27f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(white)
+        gravity = Gravity.CENTER
+        background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(cyanColor, Color.rgb(120, 35, 220))
+        ).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dp(2), cyanColor)
+        }
+    }
+
+    header.addView(
+        avatar,
+        LinearLayout.LayoutParams(dp(58), dp(58))
+    )
+
+    val titleBox = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(12), 0, 0, 0)
+    }
+
+    titleBox.addView(text("QOVRA", 27f, cyanColor, true))
+    titleBox.addView(text("Connect • Chat • Call", 11f, muted))
+    titleBox.addView(
+        text("Created by RAJU", 11f, Color.rgb(255, 205, 65), true)
+    )
+
+    header.addView(
+        titleBox,
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
+
+    val settings = text("⚙", 28f, cyanColor, true).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+        setOnClickListener {
+            showPage(3)
+        }
+    }
+
+    header.addView(settings)
+    content.addView(header)
+
+    // BLUETOOTH AND ACCOUNT CARD
+
+    val statusCard = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = gradient(
+            intArrayOf(
+                Color.rgb(12, 35, 85),
+                Color.rgb(35, 15, 85)
+            )
         )
+        setPadding(dp(16), dp(16), dp(16), dp(16))
+    }
 
-        welcome.addView(
-            text(
-                "Message nearby QOVRA friends using direct Bluetooth connections.",
-                13f,
-                muted
-            ).apply {
-                setPadding(0, dp(10), 0, dp(16))
+    statusCard.addView(
+        text("BLUETOOTH STATUS", 11f, muted, true)
+    )
+
+    statusCard.addView(
+        text(
+            if (connected) "● CONNECTED" else "● DISCONNECTED",
+            19f,
+            if (connected) greenColor else Color.rgb(255, 175, 65),
+            true
+        ).apply {
+            setPadding(0, dp(7), 0, dp(12))
+        }
+    )
+
+    val idRow = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    val idBox = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+    }
+
+    idBox.addView(text("YOUR QOVRA ID", 10f, muted, true))
+    idBox.addView(
+        text(
+            if (myId.isBlank()) "Account not created" else myId,
+            17f,
+            cyanColor,
+            true
+        ).apply {
+            setPadding(0, dp(5), 0, 0)
+        }
+    )
+
+    idRow.addView(
+        idBox,
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
+
+    val copyButton = actionButton(
+        "COPY ID",
+        Color.rgb(20, 85, 125)
+    ) {
+        if (myId.isNotBlank()) {
+            val clipboard =
+                getSystemService(Context.CLIPBOARD_SERVICE)
+                    as ClipboardManager
+
+            clipboard.setPrimaryClip(
+                ClipData.newPlainText("QOVRA ID", myId)
+            )
+
+            Toast.makeText(
+                this,
+                "QOVRA ID copied",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            startActivity(
+                Intent(this, AccountActivity::class.java)
+            )
+        }
+    }
+
+    idRow.addView(copyButton)
+    statusCard.addView(idRow)
+
+    content.addView(
+        statusCard,
+        LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(20)
+        }
+    )
+
+    // FOUR COLORFUL FEATURE TILES
+
+    fun featureTile(
+        icon: String,
+        title: String,
+        subtitle: String,
+        colors: IntArray,
+        action: () -> Unit
+    ): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = gradient(colors)
+            setPadding(dp(14), dp(17), dp(10), dp(17))
+            minimumHeight = dp(116)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+
+            addView(
+                text(icon, 29f, white, true)
+            )
+
+            addView(
+                text(title, 18f, white, true).apply {
+                    setPadding(0, dp(7), 0, dp(3))
+                }
+            )
+
+            addView(text(subtitle, 10f, Color.WHITE))
+        }
+    }
+
+    fun addFeatureRow(
+        left: View,
+        right: View
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        row.addView(
+            left,
+            LinearLayout.LayoutParams(0, -2, 1f).apply {
+                rightMargin = dp(7)
             }
         )
 
-        welcome.addView(
-            actionButton("EXPLORE NEARBY", Color.rgb(20, 85, 110)) {
-                showPage(2)
+        row.addView(
+            right,
+            LinearLayout.LayoutParams(0, -2, 1f).apply {
+                leftMargin = dp(7)
             }
-        )
-
-        content.addView(welcome)
-
-        content.addView(section("QUICK ACCESS"))
-
-        addMessage(
-            content,
-            "⌁  Nearby Connection",
-            "Discover people around you using direct wireless connections."
-        )
-
-        addMessage(
-            content,
-            "✉  Your Messages",
-            "Your conversations will appear here."
-        )
-
-        addMessage(
-            content,
-            "◎  Internet Messaging",
-            "Internet-based messaging is planned for a future update."
         )
 
         content.addView(
-            text("Created by RAJU", 12f, Color.rgb(255, 195, 75)).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(25), 0, dp(10))
+            row,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(13)
             }
         )
     }
+
+    addFeatureRow(
+        featureTile(
+            "✉",
+            "Chat",
+            "Message Friends",
+            intArrayOf(
+                Color.rgb(0, 150, 255),
+                Color.rgb(15, 35, 180)
+            )
+        ) {
+            showPage(1)
+        },
+        featureTile(
+            "☎",
+            "Call",
+            "Open a Friend Chat",
+            intArrayOf(
+                Color.rgb(0, 190, 95),
+                Color.rgb(0, 95, 55)
+            )
+        ) {
+            showPage(1)
+        }
+    )
+
+    addFeatureRow(
+        featureTile(
+            "♧",
+            "Friends",
+            "Find & Manage",
+            intArrayOf(
+                Color.rgb(175, 30, 240),
+                Color.rgb(75, 15, 160)
+            )
+        ) {
+            startActivity(
+                Intent(this, FriendsActivity::class.java)
+            )
+        },
+        featureTile(
+            "⌖",
+            "Nearby",
+            "Discover Devices",
+            intArrayOf(
+                Color.rgb(255, 145, 0),
+                Color.rgb(180, 55, 0)
+            )
+        ) {
+            showPage(2)
+        }
+    )
+
+    // FRIEND LIST
+
+    val friendHeader = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(12), 0, dp(12))
+    }
+
+    friendHeader.addView(
+        text("NEARBY FRIENDS", 16f, white, true),
+        LinearLayout.LayoutParams(0, -2, 1f)
+    )
+
+    friendHeader.addView(
+        text("${friends.size} SAVED", 11f, cyanColor, true)
+    )
+
+    content.addView(friendHeader)
+
+    val friendCard = makeCard()
+
+    if (friends.isEmpty()) {
+        friendCard.addView(
+            text("No friends added yet.", 14f, muted)
+        )
+
+        friendCard.addView(
+            actionButton(
+                "ADD YOUR FIRST FRIEND",
+                Color.rgb(20, 85, 125)
+            ) {
+                startActivity(
+                    Intent(this, FriendsActivity::class.java)
+                )
+            },
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(12)
+            }
+        )
+    } else {
+        friends.take(5).forEach { friendId ->
+            val friendRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(9), 0, dp(9))
+            }
+
+            val friendInfo = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+
+            friendInfo.addView(
+                text(friendId, 14f, cyanColor, true)
+            )
+
+            friendInfo.addView(
+                text("Saved QOVRA friend", 10f, muted)
+            )
+
+            friendRow.addView(
+                friendInfo,
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+
+            friendRow.addView(
+                actionButton(
+                    "CHAT",
+                    Color.rgb(15, 85, 135)
+                ) {
+                    startActivity(
+                        Intent(this, ChatActivity::class.java).apply {
+                            putExtra("friend_id", friendId)
+                        }
+                    )
+                }
+            )
+
+            friendCard.addView(friendRow)
+        }
+    }
+
+    content.addView(friendCard)
+
+    // FOOTER
+
+    val footer = TextView(this).apply {
+        text = "Stay Connected with QOVRA ✦"
+        textSize = 16f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(cyanColor)
+        gravity = Gravity.CENTER
+        setPadding(0, dp(24), 0, dp(8))
+    }
+
+    content.addView(footer)
+}
+
 
     private fun showChats() {
         showHeader("Your conversations")
