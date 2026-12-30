@@ -192,7 +192,10 @@ class MainActivity : Activity() {
                         sendBroadcast(
                             Intent("com.raju.qovra.CONNECTION_STATUS").apply {
                                 setPackage(packageName)
-                                putExtra("connected", false)
+                                putExtra(
+    "connected",
+    connectionManager?.isConnectionReady() == true
+)
                             }
                         )
 
