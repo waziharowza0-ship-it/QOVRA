@@ -52,6 +52,7 @@ class ChatActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.getStringExtra("friend_id") == friendId) {
                 runOnUiThread {
+                    markConversationRead()
                     renderMessages()
                 }
             }
@@ -70,7 +71,8 @@ class ChatActivity : Activity() {
         val text: String,
         val time: Long,
         val id: String = "",
-        val status: String = ""
+        val status: String = "",
+        val read: Boolean = false
     )
 
     private fun dp(value: Int): Int =
@@ -339,6 +341,7 @@ class ChatActivity : Activity() {
                 ?.isConnectionReady() == true
         )
 
+        markConversationRead()
         renderMessages()
     }
 
@@ -383,7 +386,8 @@ class ChatActivity : Activity() {
                         text = text,
                         time = item.optLong("time", 0L),
                         id = item.optString("id", ""),
-                        status = item.optString("status", "")
+                        status = item.optString("status", ""),
+                        read = item.optBoolean("read", false)
                     )
                 )
             }
@@ -403,12 +407,34 @@ class ChatActivity : Activity() {
             item.put("time", message.time)
             item.put("id", message.id)
             item.put("status", message.status)
+            item.put("read", message.read)
             array.put(item)
         }
 
         prefs.edit()
             .putString(storageKey(), array.toString())
             .apply()
+    }
+
+    private fun markConversationRead() {
+        try {
+            val messages = readMessages()
+            var changed = false
+
+            val updated = messages.map { message ->
+                if (!message.mine && !message.read) {
+                    changed = true
+                    message.copy(read = true)
+                } else {
+                    message
+                }
+            }
+
+            if (changed) {
+                saveMessages(updated)
+            }
+        } catch (_: Exception) {
+        }
     }
 
     // START OUTGOING CALL
@@ -548,7 +574,8 @@ class ChatActivity : Activity() {
                 text = value,
                 time = messageTime,
                 id = messageId,
-                status = "SENDING"
+                status = "SENDING",
+                read = true
             )
         )
 
