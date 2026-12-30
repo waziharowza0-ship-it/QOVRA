@@ -1174,180 +1174,254 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun receiveIncomingMessage(message: ByteArray) {
-        runOnUiThread {
-            try {
-                val packet = org.json.JSONObject(
-                    String(message, Charsets.UTF_8)
+    
+private fun receiveIncomingMessage(message: ByteArray) {
+    runOnUiThread {
+        try {
+            val packet = org.json.JSONObject(
+                String(message, Charsets.UTF_8)
+            )
+
+            val from = packet.optString("from", "")
+            val to = packet.optString("to", "")
+            val type = packet.optString("type", "message")
+            val idPattern = Regex("^QV-[A-F0-9]{8}$")
+            val uuidPattern = Regex(
+                "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            )
+
+            if (!from.matches(idPattern) ||
+                !to.matches(idPattern)
+            ) {
+                return@runOnUiThread
+            }
+
+            val myId = getSharedPreferences(
+                "qovra_account",
+                Context.MODE_PRIVATE
+            ).getString("qovra_id", "").orEmpty()
+
+            if (!myId.matches(idPattern) || to != myId) {
+                return@runOnUiThread
+            }
+
+            val friends = getSharedPreferences(
+                "qovra_friends",
+                Context.MODE_PRIVATE
+            ).getStringSet("friend_ids", emptySet())
+                ?: emptySet()
+
+            if (!friends.contains(from)) {
+                updateNearbyStatus(
+                    "Received data from unknown QOVRA ID"
                 )
+                return@runOnUiThread
+            }
 
-                val from = packet.optString("from", "")
-                val to = packet.optString("to", "")
-                val type = packet.optString("type", "message")
-                val idPattern = Regex("^QV-[A-F0-9]{8}$")
+            // CALL SIGNALING
+            if (type == "call") {
+                val event = packet.optString("event", "")
+                val callId = packet.optString("call_id", "")
 
-                if (!from.matches(idPattern) ||
-                    !to.matches(idPattern)
+                val validCallId = callId.matches(uuidPattern)
+
+                if (!validCallId ||
+                    event !in setOf(
+                        "request",
+                        "accept",
+                        "reject",
+                        "end"
+                    )
                 ) {
                     return@runOnUiThread
                 }
 
-                val myId = getSharedPreferences(
-                    "qovra_account",
-                    Context.MODE_PRIVATE
-                ).getString("qovra_id", "").orEmpty()
+                val packetTime = packet.optLong("time", 0L)
+                val currentTime = System.currentTimeMillis()
 
-                if (myId.isEmpty() || to != myId) {
+                if (packetTime <= 0L ||
+                    packetTime > currentTime + 30_000L ||
+                    currentTime - packetTime > 60_000L
+                ) {
                     return@runOnUiThread
                 }
 
-                val friends = getSharedPreferences(
-                    "qovra_friends",
-                    Context.MODE_PRIVATE
-                ).getStringSet("friend_ids", emptySet())
-                    ?: emptySet()
+                if (event == "request") {
+                    val currentCall = CallActivity.activeCallId
 
-                if (!friends.contains(from)) {
-                    updateNearbyStatus(
-                        "Received data from unknown QOVRA ID"
-                    )
-                    return@runOnUiThread
-                }
+                    if (currentCall == callId) {
+                        return@runOnUiThread
+                    }
 
-                // CALL SIGNALING
-                if (type == "call") {
-                    val event = packet.optString("event", "")
-                    val callId = packet.optString("call_id", "")
+                    if (!currentCall.isNullOrBlank()) {
+                        val busyPacket = org.json.JSONObject().apply {
+                            put("type", "call")
+                            put("event", "reject")
+                            put("from", myId)
+                            put("to", from)
+                            put("call_id", callId)
+                            put("time", System.currentTimeMillis())
+                        }
 
-                    val validCallId = callId.matches(
-                        Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
-                    )
-
-                    if (!validCallId ||
-                        event !in setOf(
-                            "request",
-                            "accept",
-                            "reject",
-                            "end"
+                        NearbyConnectionManager.activeInstance?.sendMessage(
+                            busyPacket.toString().toByteArray(Charsets.UTF_8)
                         )
-                    ) {
+
                         return@runOnUiThread
                     }
 
-                    val packetTime = packet.optLong("time", 0L)
-                    val currentTime = System.currentTimeMillis()
+                    CallActivity.activeCallId = callId
 
-                    if (packetTime <= 0L ||
-                        packetTime > currentTime + 30_000L ||
-                        currentTime - packetTime > 60_000L
-                    ) {
-                        return@runOnUiThread
-                    }
-
-                    if (event == "request") {
-
-                        val currentCall = CallActivity.activeCallId
-
-                        if (currentCall == callId) {
-                            return@runOnUiThread
-                        }
-
-                        if (!currentCall.isNullOrBlank()) {
-                            val busyPacket = org.json.JSONObject().apply {
-                                put("type", "call")
-                                put("event", "reject")
-                                put("from", myId)
-                                put("to", from)
-                                put("call_id", callId)
-                                put("time", System.currentTimeMillis())
-                            }
-
-                            NearbyConnectionManager.activeInstance?.sendMessage(
-                                busyPacket.toString().toByteArray(Charsets.UTF_8)
-                            )
-
-                            return@runOnUiThread
-                        }
-
-                        CallActivity.activeCallId = callId
-
-                        try {
-                            startActivity(
-                                Intent(
-                                    this,
-                                    CallActivity::class.java
-                                ).apply {
-                                    putExtra(
-                                        CallActivity.EXTRA_FRIEND_ID,
-                                        from
-                                    )
-                                    putExtra(
-                                        CallActivity.EXTRA_CALL_ID,
-                                        callId
-                                    )
-                                    putExtra(
-                                        CallActivity.EXTRA_INCOMING,
-                                        true
-                                    )
-                                }
-                            )
-                        } catch (_: Exception) {
-                            if (CallActivity.activeCallId == callId) {
-                                CallActivity.activeCallId = null
-                            }
-                        }
-
-                    } else {
-                        sendBroadcast(
+                    try {
+                        startActivity(
                             Intent(
-                                CallActivity.ACTION_CALL_EVENT
+                                this,
+                                CallActivity::class.java
                             ).apply {
-                                setPackage(packageName)
-                                putExtra("friend_id", from)
-                                putExtra("call_id", callId)
                                 putExtra(
-                                    CallActivity.EXTRA_EVENT,
-                                    event
+                                    CallActivity.EXTRA_FRIEND_ID,
+                                    from
+                                )
+                                putExtra(
+                                    CallActivity.EXTRA_CALL_ID,
+                                    callId
+                                )
+                                putExtra(
+                                    CallActivity.EXTRA_INCOMING,
+                                    true
                                 )
                             }
                         )
+                    } catch (_: Exception) {
+                        if (CallActivity.activeCallId == callId) {
+                            CallActivity.activeCallId = null
+                        }
                     }
-
-                    return@runOnUiThread
+                } else {
+                    sendBroadcast(
+                        Intent(
+                            CallActivity.ACTION_CALL_EVENT
+                        ).apply {
+                            setPackage(packageName)
+                            putExtra("friend_id", from)
+                            putExtra("call_id", callId)
+                            putExtra(
+                                CallActivity.EXTRA_EVENT,
+                                event
+                            )
+                        }
+                    )
                 }
 
-                // NORMAL CHAT MESSAGE
-                val messageText = packet.optString(
-                    "text",
-                    ""
-                ).trim()
+                return@runOnUiThread
+            }
 
-                val time = packet.optLong(
-                    "time",
-                    System.currentTimeMillis()
-                )
+            val messagePrefs = getSharedPreferences(
+                "qovra_local_messages",
+                Context.MODE_PRIVATE
+            )
 
-                if (messageText.isEmpty() ||
-                    messageText.length > 2000
-                ) {
+            val key = "chat_$from"
+
+            // MESSAGE DELIVERY ACKNOWLEDGEMENT
+            if (type == "message_ack") {
+                val messageId = packet.optString("message_id", "")
+
+                if (!messageId.matches(uuidPattern)) {
                     return@runOnUiThread
                 }
-
-                val messagePrefs = getSharedPreferences(
-                    "qovra_local_messages",
-                    Context.MODE_PRIVATE
-                )
-
-                val key = "chat_$from"
 
                 val array = org.json.JSONArray(
                     messagePrefs.getString(key, "[]") ?: "[]"
                 )
 
-                val item = org.json.JSONObject()
-                item.put("mine", false)
-                item.put("text", messageText)
-                item.put("time", time)
+                var updated = false
+
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+
+                    if (item.optBoolean("mine", false) &&
+                        item.optString("id", "") == messageId
+                    ) {
+                        item.put("status", "DELIVERED")
+                        updated = true
+                        break
+                    }
+                }
+
+                if (updated) {
+                    messagePrefs.edit()
+                        .putString(key, array.toString())
+                        .apply()
+
+                    sendBroadcast(
+                        Intent(
+                            "com.raju.qovra.MESSAGE_RECEIVED"
+                        ).apply {
+                            setPackage(packageName)
+                            putExtra("friend_id", from)
+                        }
+                    )
+
+                    updateNearbyStatus(
+                        "Message delivered to $from"
+                    )
+                }
+
+                return@runOnUiThread
+            }
+
+            // NORMAL CHAT MESSAGE
+            if (type != "message") {
+                return@runOnUiThread
+            }
+
+            val messageText = packet.optString(
+                "text",
+                ""
+            ).trim()
+
+            val messageId = packet.optString(
+                "message_id",
+                ""
+            )
+
+            val time = packet.optLong(
+                "time",
+                System.currentTimeMillis()
+            )
+
+            if (messageText.isEmpty() ||
+                messageText.length > 2000 ||
+                !messageId.matches(uuidPattern)
+            ) {
+                return@runOnUiThread
+            }
+
+            val array = org.json.JSONArray(
+                messagePrefs.getString(key, "[]") ?: "[]"
+            )
+
+            var alreadySaved = false
+
+            for (i in 0 until array.length()) {
+                val oldItem = array.optJSONObject(i) ?: continue
+
+                if (oldItem.optString("id", "") == messageId) {
+                    alreadySaved = true
+                    break
+                }
+            }
+
+            // Save incoming message only once.
+            if (!alreadySaved) {
+                val item = org.json.JSONObject().apply {
+                    put("mine", false)
+                    put("text", messageText)
+                    put("time", time)
+                    put("id", messageId)
+                    put("status", "RECEIVED")
+                }
 
                 array.put(item)
 
@@ -1367,21 +1441,37 @@ class MainActivity : Activity() {
                 updateNearbyStatus(
                     "New message received from $from"
                 )
+            }
 
-            } catch (_: Exception) {
+            // Send ACK after the message is saved.
+            val ackPacket = org.json.JSONObject().apply {
+                put("type", "message_ack")
+                put("from", myId)
+                put("to", from)
+                put("message_id", messageId)
+                put("time", System.currentTimeMillis())
+            }
+
+            val ackBytes = ackPacket.toString()
+                .toByteArray(Charsets.UTF_8)
+
+            val ackSent = NearbyConnectionManager.activeInstance
+                ?.sendMessage(ackBytes) ?: false
+
+            if (!ackSent) {
                 updateNearbyStatus(
-                    "Could not read incoming data"
+                    "Message saved; delivery acknowledgement pending"
                 )
             }
+
+        } catch (_: Exception) {
+            updateNearbyStatus(
+                "Could not read incoming data"
+            )
         }
     }
+}
 
-    override fun onDestroy() {
-        stopNearby()
-        connectionManager?.close()
-        connectionManager = null
-        super.onDestroy()
-    }
 
     override fun onBackPressed() {
         if (selectedTab != 0) {
