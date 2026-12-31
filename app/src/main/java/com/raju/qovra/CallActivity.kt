@@ -1,4 +1,3 @@
-
 package com.raju.qovra
 
 import android.app.Activity
@@ -44,14 +43,14 @@ class CallActivity : Activity() {
         var connectionLostCallId: String? = null
     }
 
-    private val bg = Color.rgb(7, 10, 25)
-    private val card = Color.rgb(18, 24, 48)
-    private val cyan = Color.rgb(0, 220, 255)
-    private val purple = Color.rgb(170, 100, 255)
+    private val bg = Color.rgb(8, 6, 17)
+    private val card = Color.rgb(25, 19, 38)
+    private val cyan = Color.rgb(196, 161, 255)
+    private val purple = Color.rgb(160, 104, 255)
     private val green = Color.rgb(25, 155, 95)
     private val red = Color.rgb(185, 50, 70)
     private val white = Color.WHITE
-    private val muted = Color.rgb(150, 165, 190)
+    private val muted = Color.rgb(169, 157, 187)
 
     private lateinit var friendId: String
     private lateinit var callId: String
@@ -397,7 +396,7 @@ class CallActivity : Activity() {
         }
 
         avatar.addView(
-            label("◉", 58f, purple, true)
+            label("鈼�", 58f, purple, true)
         )
 
         root.addView(
