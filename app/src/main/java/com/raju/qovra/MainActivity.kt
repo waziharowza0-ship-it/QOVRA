@@ -39,12 +39,12 @@ import java.util.Locale
 
 class MainActivity : Activity() {
 
-    private val bg = Color.rgb(7, 10, 25)
-    private val card = Color.rgb(18, 24, 48)
-    private val cyan = Color.rgb(0, 220, 255)
-    private val purple = Color.rgb(170, 100, 255)
+    private val bg = Color.rgb(8, 6, 17)
+    private val card = Color.rgb(25, 19, 38)
+    private val cyan = Color.rgb(196, 161, 255)
+    private val purple = Color.rgb(160, 104, 255)
     private val white = Color.WHITE
-    private val muted = Color.rgb(150, 165, 190)
+    private val muted = Color.rgb(169, 157, 187)
 
     private val serviceUuid: UUID =
         UUID.fromString("0000a6f0-0000-1000-8000-00805f9b34fb")
@@ -299,9 +299,9 @@ private fun showHome() {
     ).getStringSet("friend_ids", emptySet())
         ?.toList()?.sorted() ?: emptyList()
 
-    val cyanColor = Color.rgb(0, 220, 255)
-    val greenColor = Color.rgb(0, 235, 115)
-    val darkBlue = Color.rgb(8, 16, 48)
+    val cyanColor = Color.rgb(196, 161, 255)
+    val greenColor = Color.rgb(191, 148, 255)
+    val darkBlue = Color.rgb(15, 10, 27)
 
     fun gradient(colors: IntArray): GradientDrawable {
         return GradientDrawable(
@@ -309,7 +309,7 @@ private fun showHome() {
             colors
         ).apply {
             cornerRadius = dp(20).toFloat()
-            setStroke(dp(1), Color.rgb(65, 95, 180))
+            setStroke(dp(1), Color.rgb(101, 68, 150))
         }
     }
 
@@ -327,7 +327,7 @@ private fun showHome() {
         gravity = Gravity.CENTER
         background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(cyanColor, Color.rgb(120, 35, 220))
+            intArrayOf(cyanColor, Color.rgb(151, 83, 255))
         ).apply {
             shape = GradientDrawable.OVAL
             setStroke(dp(2), cyanColor)
@@ -347,7 +347,7 @@ private fun showHome() {
     titleBox.addView(text("QOVRA", 27f, cyanColor, true))
     titleBox.addView(text("Connect • Chat • Call", 11f, muted))
     titleBox.addView(
-        text("Created by RAJU", 11f, Color.rgb(255, 205, 65), true)
+        text("Created by RAJU", 11f, Color.rgb(205, 169, 255), true)
     )
 
     header.addView(
@@ -372,8 +372,8 @@ private fun showHome() {
         orientation = LinearLayout.VERTICAL
         background = gradient(
             intArrayOf(
-                Color.rgb(12, 35, 85),
-                Color.rgb(35, 15, 85)
+                Color.rgb(39, 20, 66),
+                Color.rgb(24, 13, 42)
             )
         )
         setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -387,7 +387,7 @@ private fun showHome() {
         text(
             if (connected) "● CONNECTED" else "● DISCONNECTED",
             19f,
-            if (connected) greenColor else Color.rgb(255, 175, 65),
+            if (connected) greenColor else Color.rgb(205, 169, 255),
             true
         ).apply {
             setPadding(0, dp(7), 0, dp(12))
@@ -422,7 +422,7 @@ private fun showHome() {
 
     val copyButton = actionButton(
         "COPY ID",
-        Color.rgb(20, 85, 125)
+        Color.rgb(116, 59, 190)
     ) {
         if (myId.isNotBlank()) {
             val clipboard =
@@ -524,8 +524,8 @@ private fun showHome() {
             "Chat",
             "Message Friends",
             intArrayOf(
-                Color.rgb(0, 150, 255),
-                Color.rgb(15, 35, 180)
+                Color.rgb(125, 64, 220),
+                Color.rgb(72, 35, 132)
             )
         ) {
             showPage(1)
@@ -535,8 +535,8 @@ private fun showHome() {
             "Call",
             "Open a Friend Chat",
             intArrayOf(
-                Color.rgb(0, 190, 95),
-                Color.rgb(0, 95, 55)
+                Color.rgb(113, 55, 190),
+                Color.rgb(54, 28, 91)
             )
         ) {
             showPage(1)
@@ -549,8 +549,8 @@ private fun showHome() {
             "Friends",
             "Find & Manage",
             intArrayOf(
-                Color.rgb(175, 30, 240),
-                Color.rgb(75, 15, 160)
+                Color.rgb(176, 105, 255),
+                Color.rgb(91, 42, 160)
             )
         ) {
             startActivity(
@@ -562,11 +562,34 @@ private fun showHome() {
             "Nearby",
             "Discover Devices",
             intArrayOf(
-                Color.rgb(255, 145, 0),
-                Color.rgb(180, 55, 0)
+                Color.rgb(128, 75, 195),
+                Color.rgb(61, 31, 105)
             )
         ) {
             showPage(2)
+        }
+    )
+
+    addFeatureRow(
+        featureTile(
+            "⌁",
+            "Offline Link",
+            "Wi-Fi Direct · No Internet",
+            intArrayOf(Color.rgb(135, 74, 220), Color.rgb(65, 31, 112))
+        ) {
+            startActivity(Intent(this, OfflineLinkActivity::class.java))
+        },
+        featureTile(
+            "◎",
+            "Offline Help",
+            "Bluetooth & Wi-Fi Direct",
+            intArrayOf(Color.rgb(92, 48, 155), Color.rgb(48, 25, 88))
+        ) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("QOVRA offline connectivity")
+                .setMessage("Bluetooth LE currently supports messaging and call signalling only. Wi-Fi Direct can discover and connect nearby devices without internet. Live voice/video media and Bluetooth audio calling still require a media transport implementation.")
+                .setPositiveButton("OK", null)
+                .show()
         }
     )
 
@@ -599,7 +622,7 @@ private fun showHome() {
         friendCard.addView(
             actionButton(
                 "ADD YOUR FIRST FRIEND",
-                Color.rgb(20, 85, 125)
+                Color.rgb(116, 59, 190)
             ) {
                 startActivity(
                     Intent(this, FriendsActivity::class.java)
@@ -637,7 +660,7 @@ private fun showHome() {
             friendRow.addView(
                 actionButton(
                     "CHAT",
-                    Color.rgb(15, 85, 135)
+                    Color.rgb(106, 52, 176)
                 ) {
                     startActivity(
                         Intent(this, ChatActivity::class.java).apply {
@@ -776,7 +799,7 @@ private fun showHome() {
         addFriendCard.addView(
             actionButton(
                 "ADD FRIEND BY QOVRA ID",
-                Color.rgb(20, 85, 110)
+                Color.rgb(116, 59, 190)
             ) {
                 startActivity(
                     Intent(this, FriendsActivity::class.java)
@@ -819,7 +842,7 @@ private fun showHome() {
                 friendRow.addView(
                     actionButton(
                         "CHAT",
-                        Color.rgb(20, 85, 110)
+                        Color.rgb(116, 59, 190)
                     ) {
                         startActivity(
                             Intent(this, ChatActivity::class.java).apply {
@@ -958,7 +981,7 @@ private fun showHome() {
 
                 if (conversation != conversations.last()) {
                     val divider = View(this).apply {
-                        setBackgroundColor(Color.rgb(38, 48, 75))
+                        setBackgroundColor(Color.rgb(39, 29, 56))
                     }
 
                     messagesCard.addView(
@@ -1004,7 +1027,7 @@ private fun showHome() {
 
         nearbyButton = actionButton(
             "START NEARBY DISCOVERY",
-            Color.rgb(15, 85, 110)
+            Color.rgb(111, 55, 190)
         ) {
             if (nearbyRunning) {
                 stopNearby()
@@ -1097,7 +1120,7 @@ private fun showHome() {
             item.addView(
                 actionButton(
                     "CONNECT",
-                    Color.rgb(75, 45, 125)
+                    Color.rgb(82, 42, 135)
                 ) {
                     if (!hasBluetoothPermissions()) {
                         requestBluetoothPermissions()
@@ -1441,7 +1464,7 @@ private fun showHome() {
             profile.addView(
                 actionButton(
                     "CREATE ACCOUNT",
-                    Color.rgb(20, 85, 110)
+                    Color.rgb(116, 59, 190)
                 ) {
                     startActivity(
                         Intent(this, AccountActivity::class.java)
@@ -1478,7 +1501,7 @@ private fun showHome() {
             profile.addView(
                 actionButton(
                     "COPY MY ID",
-                    Color.rgb(15, 85, 110)
+                    Color.rgb(111, 55, 190)
                 ) {
                     val clipboard =
                         getSystemService(Context.CLIPBOARD_SERVICE)
@@ -1499,7 +1522,7 @@ private fun showHome() {
             profile.addView(
                 actionButton(
                     "SHARE MY ID",
-                    Color.rgb(75, 45, 125)
+                    Color.rgb(82, 42, 135)
                 ) {
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -1551,7 +1574,7 @@ private fun showHome() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(5), dp(12), dp(5), dp(12))
-            background = rounded(Color.rgb(13, 18, 38), 18)
+            background = rounded(Color.rgb(18, 13, 29), 18)
         }
 
         val items = listOf(
