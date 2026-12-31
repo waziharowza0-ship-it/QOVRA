@@ -1,0 +1,10 @@
+<resources>
+    <style name="QovraTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/qovra_lavender</item>
+        <item name="android:statusBarColor">@color/qovra_black</item>
+        <item name="android:navigationBarColor">@color/qovra_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/qovra_black</item>
+    </style>
+</resources>

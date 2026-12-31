@@ -1,0 +1,7 @@
+<resources>
+    <color name="qovra_black">#080611</color>
+    <color name="qovra_surface">#191326</color>
+    <color name="qovra_purple">#A068FF</color>
+    <color name="qovra_lavender">#C4A1FF</color>
+    <color name="qovra_text_muted">#A99DBB</color>
+</resources>
