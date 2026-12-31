@@ -1248,7 +1248,10 @@ private fun showHome() {
                     }
                 }
             )
-
+                        
+            list.addView(item)
+        }
+    }
     private fun updateNearbyStatus(value: String) {
         runOnUiThread {
             nearbyStatus?.text = value
