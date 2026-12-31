@@ -1,4 +1,3 @@
-
 package com.raju.qovra
 
 import android.app.Activity
@@ -27,12 +26,12 @@ import org.json.JSONObject
 
 class ChatActivity : Activity() {
 
-    private val bg = Color.rgb(7, 10, 25)
-    private val card = Color.rgb(18, 24, 48)
-    private val cyan = Color.rgb(0, 220, 255)
-    private val purple = Color.rgb(170, 100, 255)
+    private val bg = Color.rgb(8, 6, 17)
+    private val card = Color.rgb(25, 19, 38)
+    private val cyan = Color.rgb(196, 161, 255)
+    private val purple = Color.rgb(160, 104, 255)
     private val white = Color.WHITE
-    private val muted = Color.rgb(150, 165, 190)
+    private val muted = Color.rgb(169, 157, 187)
 
     private lateinit var friendId: String
     private lateinit var messageList: LinearLayout
@@ -142,7 +141,7 @@ class ChatActivity : Activity() {
             setPadding(0, 0, 0, dp(12))
         }
 
-        val back = label("‹", 34f, purple, true).apply {
+        val back = label("鈥�", 34f, purple, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(8), 0, dp(16), 0)
             setOnClickListener { finish() }
@@ -168,7 +167,7 @@ class ChatActivity : Activity() {
         val callButton = label(
             "CALL",
             10f,
-            Color.rgb(80, 255, 160),
+            Color.rgb(191, 148, 255),
             true
         ).apply {
             setPadding(dp(8), dp(10), dp(8), dp(10))
@@ -282,7 +281,7 @@ class ChatActivity : Activity() {
 
         val send = label("SEND", 12f, white, true).apply {
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(15, 85, 110), 12)
+            background = rounded(Color.rgb(111, 55, 190), 12)
             setPadding(dp(15), dp(13), dp(15), dp(13))
             setOnClickListener { sendMessage() }
         }
@@ -691,7 +690,7 @@ class ChatActivity : Activity() {
 
                 background = rounded(
                     if (message.mine) {
-                        Color.rgb(15, 85, 110)
+                        Color.rgb(111, 55, 190)
                     } else {
                         card
                     },
@@ -713,7 +712,7 @@ class ChatActivity : Activity() {
                     label(
                         formatTime(message.time),
                         10f,
-                        Color.rgb(190, 205, 220)
+                        Color.rgb(201, 190, 218)
                     ).apply {
                         gravity = Gravity.END
                         setPadding(0, dp(5), 0, 0)
@@ -726,7 +725,7 @@ class ChatActivity : Activity() {
 
                 bubbleContent.addView(
                     label(
-                        if (delivered) "✓✓ DELIVERED" else "… SENDING",
+                        if (delivered) "鉁撯湏 DELIVERED" else "鈥� SENDING",
                         9f,
                         if (delivered) cyan else muted
                     ).apply {
