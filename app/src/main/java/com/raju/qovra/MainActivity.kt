@@ -1215,22 +1215,39 @@ private fun showHome() {
                 }
             )
 
-            item.addView(
+                        item.addView(
                 actionButton(
                     "CONNECT",
                     Color.rgb(82, 42, 135)
                 ) {
                     if (!hasBluetoothPermissions()) {
+                        updateNearbyStatus(
+                            "Bluetooth permission required"
+                        )
                         requestBluetoothPermissions()
                     } else {
-                        connectionManager?.connect(device)
+                        updateNearbyStatus(
+                            "Connecting to $deviceName..."
+                        )
+
+                        val manager = connectionManager
+
+                        if (manager == null) {
+                            updateNearbyStatus(
+                                "Connection manager unavailable"
+                            )
+                        } else {
+                            val started = manager.connect(device)
+
+                            if (!started) {
+                                updateNearbyStatus(
+                                    "Could not start connection. Check Bluetooth."
+                                )
+                            }
+                        }
                     }
                 }
             )
-
-            list.addView(item)
-        }
-    }
 
     private fun updateNearbyStatus(value: String) {
         runOnUiThread {
