@@ -687,6 +687,13 @@ private fun showHome() {
         Context.MODE_PRIVATE
     )
 
+    data class RecentChat(
+        val friendId: String,
+        val message: String,
+        val time: Long,
+        val unread: Int
+    )
+
     val recentChats = friends.mapNotNull { friendId ->
         try {
             val raw = messagePrefs.getString(
@@ -702,18 +709,32 @@ private fun showHome() {
                 val last = array.optJSONObject(array.length() - 1)
                     ?: return@mapNotNull null
 
-                Triple(
-                    friendId,
-                    last.optString("text", "Message"),
-                    last.optLong("time", 0L)
+                var unreadCount = 0
+
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+
+                    if (!item.optBoolean("mine", false) &&
+                        !item.optBoolean("read", false)
+                    ) {
+                        unreadCount++
+                    }
+                }
+
+                RecentChat(
+                    friendId = friendId,
+                    message = last.optString("text", "Message"),
+                    time = last.optLong("time", 0L),
+                    unread = unreadCount
                 )
             }
         } catch (_: Exception) {
             null
         }
-    }.sortedByDescending { it.third }.take(5)
+    }.sortedByDescending { it.time }.take(5)
 
     if (recentChats.isEmpty()) {
+
         recentCard.addView(
             text(
                 "Your recent conversations will appear here.",
@@ -721,39 +742,116 @@ private fun showHome() {
                 muted
             )
         )
+
     } else {
-        recentChats.forEach { chat ->
+
+        recentChats.forEachIndexed { index, chat ->
+
             val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, dp(10), 0, dp(10))
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
                 isClickable = true
                 isFocusable = true
+
                 setOnClickListener {
                     startActivity(
-                        Intent(this@MainActivity, ChatActivity::class.java).apply {
-                            putExtra("friend_id", chat.first)
+                        Intent(
+                            this@MainActivity,
+                            ChatActivity::class.java
+                        ).apply {
+                            putExtra("friend_id", chat.friendId)
                         }
                     )
                 }
             }
 
-            row.addView(
-                text(chat.first, 14f, cyanColor, true)
+            val info = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+
+            info.addView(
+                text(chat.friendId, 14f, cyanColor, true)
             )
 
-            row.addView(
-                text(
-                    chat.second,
-                    12f,
-                    muted
-                ).apply {
+            info.addView(
+                text(chat.message, 12f, muted).apply {
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, dp(4), 0, 0)
+                    setPadding(0, dp(5), 0, 0)
                 }
             )
 
+            row.addView(
+                info,
+                LinearLayout.LayoutParams(0, -2, 1f)
+            )
+
+            val rightSide = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            }
+
+            val timeText = if (chat.time > 0L) {
+                SimpleDateFormat(
+                    "hh:mm a",
+                    Locale.getDefault()
+                ).format(Date(chat.time))
+            } else {
+                ""
+            }
+
+            rightSide.addView(
+                text(timeText, 10f, muted)
+            )
+
+            if (chat.unread > 0) {
+                val badge = TextView(this).apply {
+                    text = if (chat.unread > 99) {
+                        "99+"
+                    } else {
+                        chat.unread.toString()
+                    }
+
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+
+                    background = GradientDrawable().apply {
+                        setColor(cyanColor)
+                        cornerRadius = dp(20).toFloat()
+                    }
+
+                    setPadding(
+                        dp(8),
+                        dp(3),
+                        dp(8),
+                        dp(3)
+                    )
+                }
+
+                rightSide.addView(
+                    badge,
+                    LinearLayout.LayoutParams(-2, -2).apply {
+                        topMargin = dp(5)
+                    }
+                )
+            }
+
+            row.addView(rightSide)
             recentCard.addView(row)
+
+            if (index < recentChats.lastIndex) {
+                val divider = View(this).apply {
+                    setBackgroundColor(Color.rgb(40, 52, 80))
+                }
+
+                recentCard.addView(
+                    divider,
+                    LinearLayout.LayoutParams(-1, dp(1))
+                )
+            }
         }
     }
 
