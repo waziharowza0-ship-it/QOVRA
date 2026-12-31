@@ -1,4 +1,3 @@
-
 package com.raju.qovra
 
 import android.app.Activity
@@ -12,12 +11,12 @@ import android.widget.*
 
 class FriendsActivity : Activity() {
 
-    private val bg = Color.rgb(7, 10, 25)
-    private val card = Color.rgb(18, 24, 48)
-    private val cyan = Color.rgb(0, 220, 255)
-    private val purple = Color.rgb(170, 100, 255)
+    private val bg = Color.rgb(8, 6, 17)
+    private val card = Color.rgb(25, 19, 38)
+    private val cyan = Color.rgb(196, 161, 255)
+    private val purple = Color.rgb(160, 104, 255)
     private val white = Color.WHITE
-    private val muted = Color.rgb(150, 165, 190)
+    private val muted = Color.rgb(169, 157, 187)
 
     private lateinit var friendInput: EditText
     private lateinit var friendList: LinearLayout
@@ -94,7 +93,7 @@ class FriendsActivity : Activity() {
             textSize = 15f
             setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT
-            background = rounded(Color.rgb(29, 37, 65), 12)
+            background = rounded(Color.rgb(35, 27, 51), 12)
             setPadding(dp(14), dp(13), dp(14), dp(13))
         }
 
@@ -105,7 +104,7 @@ class FriendsActivity : Activity() {
 
         val addButton = label("ADD FRIEND", 14f, white, true).apply {
             gravity = Gravity.CENTER
-            background = rounded(Color.rgb(15, 85, 110), 12)
+            background = rounded(Color.rgb(111, 55, 190), 12)
             setPadding(dp(15), dp(15), dp(15), dp(15))
             isClickable = true
             isFocusable = true
@@ -254,7 +253,7 @@ class FriendsActivity : Activity() {
             val chat = label("CHAT", 11f, white, true).apply {
                 gravity = Gravity.CENTER
                 background = rounded(
-                    Color.rgb(15, 85, 110),
+                    Color.rgb(111, 55, 190),
                     8
                 )
                 setPadding(dp(10), dp(9), dp(10), dp(9))
