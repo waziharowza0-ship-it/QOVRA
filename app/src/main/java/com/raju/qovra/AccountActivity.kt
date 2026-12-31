@@ -1,4 +1,3 @@
-
 package com.raju.qovra
 
 import android.app.Activity
@@ -19,12 +18,12 @@ import java.util.UUID
 
 class AccountActivity : Activity() {
 
-    private val bg = Color.rgb(7, 10, 25)
-    private val card = Color.rgb(18, 24, 48)
-    private val cyan = Color.rgb(0, 220, 255)
-    private val purple = Color.rgb(170, 100, 255)
+    private val bg = Color.rgb(8, 6, 17)
+    private val card = Color.rgb(25, 19, 38)
+    private val cyan = Color.rgb(196, 161, 255)
+    private val purple = Color.rgb(160, 104, 255)
     private val white = Color.WHITE
-    private val muted = Color.rgb(150, 165, 190)
+    private val muted = Color.rgb(169, 157, 187)
 
     private val prefs by lazy {
         getSharedPreferences("qovra_account", Context.MODE_PRIVATE)
@@ -64,7 +63,7 @@ class AccountActivity : Activity() {
         gravity = Gravity.CENTER
         setPadding(dp(16), dp(16), dp(16), dp(16))
         background = GradientDrawable().apply {
-            setColor(Color.rgb(15, 85, 110))
+            setColor(Color.rgb(111, 55, 190))
             cornerRadius = dp(14).toFloat()
         }
         isClickable = true
@@ -145,9 +144,9 @@ class AccountActivity : Activity() {
             setSingleLine(true)
             setPadding(dp(14), dp(13), dp(14), dp(13))
             background = GradientDrawable().apply {
-                setColor(Color.rgb(9, 15, 34))
+                setColor(Color.rgb(14, 10, 24))
                 cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(50, 75, 110))
+                setStroke(dp(1), Color.rgb(91, 62, 133))
             }
         }
 
@@ -191,7 +190,7 @@ class AccountActivity : Activity() {
             label(
                 "Created by RAJU",
                 12f,
-                Color.rgb(255, 195, 75)
+                Color.rgb(205, 169, 255)
             ).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(28), 0, 0)
@@ -275,7 +274,7 @@ class AccountActivity : Activity() {
             }.apply {
                 setPadding(dp(16), dp(14), dp(16), dp(14))
                 background = GradientDrawable().apply {
-                    setColor(Color.rgb(75, 45, 125))
+                    setColor(Color.rgb(82, 42, 135))
                     cornerRadius = dp(14).toFloat()
                 }
             },
@@ -301,7 +300,7 @@ class AccountActivity : Activity() {
         )
 
         root.addView(
-            label("Created by RAJU", 12f, Color.rgb(255, 195, 75))
+            label("Created by RAJU", 12f, Color.rgb(205, 169, 255))
                 .apply {
                     gravity = Gravity.CENTER
                     setPadding(0, dp(25), 0, 0)
